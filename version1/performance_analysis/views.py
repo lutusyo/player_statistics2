@@ -11,6 +11,7 @@ from .forms import (
     AnalysisForm,
     TeamSelectionForm,
     AnalysisPeriodFormSet,
+    PeriodSquadPhotoForm,
 )
 
 from django.contrib import messages
@@ -22,29 +23,14 @@ from .models import (
     AnalysisTeam,
     AnalysisPeriodTeam,
     AnalysisRun,
+    AnalysisPeriodSquadPhoto,
 )
 
 from .services.report_builder import build_analysis_report
-
-from django.contrib.auth.decorators import login_required
 from django.http import Http404
-from django.shortcuts import get_object_or_404
-
-from .models import Analysis, AnalysisRun
 from .services.excel_export import export_analysis_excel
 from .services.pdf_export import export_analysis_pdf
-
 from .services.pptx_export import export_analysis_pptx
-
-from django.db import transaction
-from django.contrib import messages
-
-from .models import (
-    Analysis,
-    AnalysisPeriod,
-    AnalysisPeriodSquadPhoto,
-)
-from .forms import PeriodSquadPhotoForm
 from version1.teams_app.models import Team
 from django.core.files.storage import default_storage
 
@@ -222,13 +208,7 @@ def analysis_detail(request, pk):
         "report": report,
     }
 
-    return render(
-        request,
-        "performance_analysis/analysis_detail.html",
-        context,
-    )
-
-
+    return render(request, "performance_analysis/analysis_detail.html", context,)
 
 
 @login_required

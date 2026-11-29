@@ -1,20 +1,20 @@
-
 from .match_analysis import generate_team_match_analysis
 from .period_comparison import build_period_comparisons
 from .performance_insights import generate_all_performance_insights
 
-from version1.performance_analysis.services.player_analysis import ( get_player_stats,)
+from version1.performance_analysis.services.player_analysis import (get_player_stats,)
 from version1.performance_analysis.services.match_analysis import (get_period_teams, get_finished_matches,)
 
 from version1.teams_app.models import Team
 from version1.performance_analysis.services.technical_analysis import build_technical_analysis
 from version1.performance_analysis.models import AnalysisPeriodSquadPhoto
 
+from version1.performance_analysis.services.insights_engine import build_deep_analysis
+from version1.performance_analysis.services.games_summary import build_games_summary
 
 
 def build_player_analysis(analysis):
     player_analysis = []
-    
 
     for period in analysis.periods.order_by("order"):
         team_ids = get_period_teams(analysis, period)
@@ -47,12 +47,16 @@ def build_analysis_report(analysis):
     results = generate_team_match_analysis(analysis)
     player_analysis = build_player_analysis(analysis)
     technical_analysis = build_technical_analysis(analysis)
+    deep_analysis = build_deep_analysis(
+        analysis, results, player_analysis=player_analysis
+    )
+    games_summary = build_games_summary(results)
 
     # Compare periods
-    comparisons = build_period_comparisons(analysis, results,)
+    comparisons = build_period_comparisons(analysis, results)
 
     # Generate football insights
-    insights = generate_all_performance_insights(comparisons,)
+    insights = generate_all_performance_insights(comparisons)
 
     periods = list(
         analysis.periods.all().order_by("order")
@@ -67,10 +71,6 @@ def build_analysis_report(analysis):
         }
         for period in periods
     ]
-
-
-
-
 
     # Prepare selected squad photos for each reporting period
     squad_photos = []
@@ -96,14 +96,12 @@ def build_analysis_report(analysis):
             "team_name": selection.team.name,
             "photo_id": photo.id,
             "photo_path": photo.photo.name if photo.photo else "",
+            # The template reads photo_url, so provide it here.
+            "photo_url": photo.photo.url if photo.photo else "",
             "photo_date": photo.photo_date.isoformat(),
             "label": photo.label,
             "notes": photo.notes,
         })
-
-
-
-
 
     # Get unique teams
     teams = {}
@@ -115,6 +113,19 @@ def build_analysis_report(analysis):
             "age_group": row["age_group"],
         }
 
+    # Per-game metrics from the deep analysis, indexed for fast lookup:
+    # {team_id: {period_id: enriched_period_row}}
+    deep_by_team = {
+        t["team_id"]: {p["period_id"]: p for p in t["periods"]}
+        for t in deep_analysis["teams"]
+    }
+
+    per_game_metrics = [
+        "points_per_game",
+        "goals_for_per_game",
+        "goals_against_per_game",
+    ]
+
     # Prepare chart data for each team
     team_charts = []
 
@@ -124,6 +135,7 @@ def build_analysis_report(analysis):
             for row in results
             if row["team_id"] == team_id
         }
+        team_deep = deep_by_team.get(team_id, {})
 
         chart = {
             "team_id": team_id,
@@ -137,10 +149,17 @@ def build_analysis_report(analysis):
             "shots": [],
             "shooting_accuracy": [],
             "pass_accuracy": [],
+            # per-game series (charts should use these, not raw totals)
+            "points_per_game": [],
+            "goals_for_per_game": [],
+            "goals_against_per_game": [],
+            # True where a period has too few matches to trust
+            "low_sample": [],
         }
 
         for period in periods:
             row = team_results.get(period.id)
+            deep_row = team_deep.get(period.id)
 
             chart["labels"].append(period.name)
 
@@ -156,6 +175,15 @@ def build_analysis_report(analysis):
                 chart[metric].append(
                     row.get(metric, 0) if row else None
                 )
+
+            for metric in per_game_metrics:
+                chart[metric].append(
+                    deep_row[metric] if deep_row else None
+                )
+
+            chart["low_sample"].append(
+                bool(deep_row and deep_row["low_sample"])
+            )
 
         team_charts.append(chart)
 
@@ -176,4 +204,6 @@ def build_analysis_report(analysis):
         "player_analysis": player_analysis,
         "technical_analysis": technical_analysis,
         "squad_photos": squad_photos,
+        "deep_analysis": deep_analysis,
+        "games_summary": games_summary,
     }

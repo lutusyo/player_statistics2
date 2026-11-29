@@ -1,56 +1,63 @@
-
 from io import BytesIO
 
 from django.http import HttpResponse
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-from openpyxl.utils import get_column_letter
-
-from django.core.files.storage import default_storage
+from openpyxl.chart import BarChart, LineChart, PieChart, Reference
+from openpyxl.chart.label import DataLabelList
+from openpyxl.chart.series import DataPoint
 from openpyxl.drawing.image import Image as ExcelImage
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
 from PIL import Image as PILImage
 
-
-HEADER_FILL = PatternFill("solid", fgColor="17365D")
-SUBHEADER_FILL = PatternFill("solid", fgColor="D9EAF7")
-WHITE_FONT = Font(color="FFFFFF", bold=True)
-TITLE_FONT = Font(size=16, bold=True, color="17365D")
-BOLD_FONT = Font(bold=True)
-THIN_BORDER = Border(
-    bottom=Side(style="thin", color="D9E1F2")
+from .export_helpers import (
+    BLUE_HEX,
+    DRAW_HEX,
+    LOSE_HEX,
+    LOW_SAMPLE_HEX,
+    NAVY_HEX,
+    ROW_LABEL_HEX,
+    SEVERITY_HEX,
+    STATUS_HEX,
+    TOTAL_ROW_HEX,
+    WIN_HEX,
+    chart_specs,
+    deep_analysis,
+    deep_teams,
+    games_summary_periods,
+    games_summary_table,
+    get_squad_photo_bytes,
+    get_team_label,
+    min_sample,
+    period_caption,
 )
 
+HEADER_FILL = PatternFill("solid", fgColor=NAVY_HEX)
+SUBHEADER_FILL = PatternFill("solid", fgColor="D9EAF7")
+WHITE_FONT = Font(color="FFFFFF", bold=True)
+TITLE_FONT = Font(size=16, bold=True, color=NAVY_HEX)
+BOLD_FONT = Font(bold=True)
+MUTED_FONT = Font(italic=True, color="666666")
+THIN_BORDER = Border(bottom=Side(style="thin", color="D9E1F2"))
+GRID_BORDER = Border(
+    left=Side(style="thin", color="9AA5B1"),
+    right=Side(style="thin", color="9AA5B1"),
+    top=Side(style="thin", color="9AA5B1"),
+    bottom=Side(style="thin", color="9AA5B1"),
+)
 
-
-RESULT_FILLS = {
-    "success": PatternFill("solid", fgColor="C6EFCE"),  # WIN - Green
-    "danger": PatternFill("solid", fgColor="FFC7CE"),   # LOSS - Red
-    "warning": PatternFill("solid", fgColor="FFEB9C"),  # DRAW - Yellow
+RESULT_HEX = {
+    "success": "C6EFCE",   # WIN
+    "danger": "FFC7CE",    # LOSS
+    "warning": "FFEB9C",   # DRAW
 }
 
 
-
-def get_squad_photo_bytes(report):
-    for photo in report.get("squad_photos", []):
-        photo_path = photo.get("photo_path")
-
-        if photo_path and default_storage.exists(photo_path):
-            with default_storage.open(photo_path, "rb") as image_file:
-                return image_file.read()
-
-    return None
+def fill(hex_value):
+    return PatternFill("solid", fgColor=hex_value)
 
 
-def get_team_label(item):
-    team_name = item.get("team_name", "")
-    age_group = item.get("age_group")
-
-    if age_group:
-        return f"{team_name} ({age_group})"
-
-    return team_name
-
-
+# ------------------------------------------------------- generic sheets
 def style_sheet(ws):
     ws.freeze_panes = "A2"
     ws.sheet_view.showGridLines = False
@@ -59,9 +66,7 @@ def style_sheet(ws):
         cell.fill = HEADER_FILL
         cell.font = WHITE_FONT
         cell.alignment = Alignment(
-            horizontal="center",
-            vertical="center",
-            wrap_text=True,
+            horizontal="center", vertical="center", wrap_text=True,
         )
 
     ws.row_dimensions[1].height = 30
@@ -74,8 +79,7 @@ def style_sheet(ws):
     for column_cells in ws.columns:
         column_letter = get_column_letter(column_cells[0].column)
         max_length = max(
-            (len(str(cell.value or "")) for cell in column_cells),
-            default=0,
+            (len(str(cell.value or "")) for cell in column_cells), default=0,
         )
         ws.column_dimensions[column_letter].width = min(
             max(max_length + 3, 14), 35
@@ -85,7 +89,16 @@ def style_sheet(ws):
         ws.auto_filter.ref = ws.dimensions
 
 
-def add_table_sheet(wb, title, headers, rows):
+def apply_row_fills(ws, hex_list, start_row=2):
+    """Colour whole rows. hex_list[i] is the colour of row start_row + i."""
+    for offset, hex_value in enumerate(hex_list):
+        if not hex_value:
+            continue
+        for cell in ws[start_row + offset]:
+            cell.fill = fill(hex_value)
+
+
+def add_table_sheet(wb, title, headers, rows, row_fills=None):
     ws = wb.create_sheet(title)
     ws.append(headers)
 
@@ -93,13 +106,15 @@ def add_table_sheet(wb, title, headers, rows):
         ws.append(row)
 
     style_sheet(ws)
+
+    if row_fills:
+        apply_row_fills(ws, row_fills)
+
     return ws
 
 
-def export_analysis_excel(run):
-    report = run.results_snapshot or {}
-
-    wb = Workbook()
+# ------------------------------------------------------------- summary
+def add_summary_sheet(wb, run, report):
     summary = wb.active
     summary.title = "Summary"
     summary.sheet_view.showGridLines = False
@@ -107,13 +122,7 @@ def export_analysis_excel(run):
     analysis = report.get("analysis", {})
     periods = report.get("periods", [])
     teams = report.get("teams", [])
-    results = report.get("results", [])
-    comparisons = report.get("comparisons", [])
-    insights = report.get("insights", [])
-    player_analysis = report.get("player_analysis", [])
-    technical_analysis = report.get("technical_analysis", [])
 
-    # SUMMARY
     summary.merge_cells("A1:B1")
     summary["A1"] = "FOOTBALL PERFORMANCE ANALYSIS"
     summary["A1"].font = TITLE_FONT
@@ -143,13 +152,10 @@ def export_analysis_excel(run):
     summary.column_dimensions["A"].width = 24
     summary.column_dimensions["B"].width = 40
 
-
-    # SQUAD PHOTO
     photo_bytes = get_squad_photo_bytes(report)
 
     if photo_bytes:
-        photo_stream = BytesIO(photo_bytes)
-        squad_image = ExcelImage(photo_stream)
+        squad_image = ExcelImage(BytesIO(photo_bytes))
 
         with PILImage.open(BytesIO(photo_bytes)) as image:
             ratio = min(500 / image.width, 300 / image.height)
@@ -158,7 +164,373 @@ def export_analysis_excel(run):
 
         summary.add_image(squad_image, "D2")
 
-    # TEAM PERFORMANCE
+
+# ------------------------------------------------------- games summary
+def add_games_summary_sheet(wb, report):
+    ws = wb.create_sheet("Games Summary")
+    ws.sheet_view.showGridLines = False
+
+    ws["A1"] = "GAMES SUMMARY"
+    ws["A1"].font = TITLE_FONT
+    ws.row_dimensions[1].height = 28
+
+    periods = games_summary_periods(report)
+
+    if not periods:
+        ws["A3"] = ("No games summary in this report. "
+                    "Generate the analysis again to include it.")
+        ws["A3"].font = MUTED_FONT
+        ws.column_dimensions["A"].width = 24
+        return
+
+    max_columns = 1
+    row = 3
+
+    for period in periods:
+        headers, rows = games_summary_table(period)
+        column_count = len(headers)
+        max_columns = max(max_columns, column_count)
+
+        ws.cell(row, 1, period.get("period_name")).font = Font(
+            bold=True, size=12, color=NAVY_HEX)
+        ws.cell(row + 1, 1, period_caption(period)).font = MUTED_FONT
+
+        header_row = row + 2
+
+        for col, header in enumerate(headers, start=1):
+            c = ws.cell(header_row, col, header)
+            c.fill = fill(BLUE_HEX)
+            c.font = WHITE_FONT
+            c.alignment = Alignment(horizontal="center", vertical="center")
+            c.border = GRID_BORDER
+
+        for offset, values in enumerate(rows, start=1):
+            for col, value in enumerate(values, start=1):
+                c = ws.cell(header_row + offset, col, value)
+                c.alignment = Alignment(horizontal="center", vertical="center")
+                c.border = GRID_BORDER
+                c.font = Font(size=12)
+
+                if col == 1:
+                    c.font = Font(
+                        bold=True,
+                        color=ROW_LABEL_HEX.get(values[0], "212529"),
+                    )
+                if col == column_count:
+                    c.font = Font(bold=True, size=12)
+
+            ws.row_dimensions[header_row + offset].height = 22
+
+        # Pie chart: WIN / DRAW / LOSE of the TOTAL column
+        win_row = header_row + 2
+        lose_row = header_row + 4
+        total_played = rows[0][-1] if rows else 0
+
+        if total_played:
+            pie = PieChart()
+            pie.title = "Results (all teams)"
+            pie.add_data(
+                Reference(ws, min_col=column_count,
+                          min_row=win_row, max_row=lose_row),
+                titles_from_data=False,
+            )
+            pie.set_categories(
+                Reference(ws, min_col=1, min_row=win_row, max_row=lose_row)
+            )
+
+            for index, hex_value in enumerate((WIN_HEX, DRAW_HEX, LOSE_HEX)):
+                point = DataPoint(idx=index)
+                point.graphicalProperties.solidFill = hex_value
+                pie.series[0].dPt.append(point)
+
+            pie.dataLabels = DataLabelList()
+            pie.dataLabels.showPercent = True
+            pie.dataLabels.showVal = False
+            pie.dataLabels.showCatName = False
+            pie.dataLabels.showSerName = False
+            pie.dataLabels.showLegendKey = False
+
+            pie.width = 10
+            pie.height = 7.5
+            ws.add_chart(pie, f"{get_column_letter(column_count + 2)}{row}")
+
+        row += 17
+
+    ws.column_dimensions["A"].width = 16
+    for col in range(2, max_columns + 1):
+        ws.column_dimensions[get_column_letter(col)].width = 14
+
+
+# --------------------------------------------------- progress analysis
+def add_progress_sheets(wb, report):
+    teams = deep_teams(report)
+    limit = min_sample(report)
+
+    # ---- per-game table
+    headers = [
+        "Team", "Period", "Matches", "Points per Game", "Goals For per Game",
+        "Goals Against per Game", "Goal Difference per Game", "Win %",
+        "Points % Won", "Points % Expected", "Clean Sheets %",
+        "Failed to Score %", "Shot Conversion %", "Shooting Accuracy %",
+        "Pass Accuracy %", "Rank in Period", "Confidence",
+    ]
+
+    rows, fills = [], []
+
+    def row_for(team_label, label, p, confidence):
+        teams_in_period = p.get("teams_in_period") or 0
+        rank = (f"{p.get('rank_in_period')}/{teams_in_period}"
+                if teams_in_period > 1 else "-")
+        return [
+            team_label, label, p.get("played"),
+            p.get("points_per_game"), p.get("goals_for_per_game"),
+            p.get("goals_against_per_game"), p.get("goal_difference_per_game"),
+            p.get("win_percentage"), p.get("points_percentage"),
+            p.get("expected_points_percentage"), p.get("clean_sheet_percentage"),
+            p.get("failed_to_score_percentage"), p.get("conversion_rate"),
+            p.get("shooting_accuracy"), p.get("pass_accuracy"),
+            rank, confidence,
+        ]
+
+    for team in teams:
+        team_label = get_team_label(team)
+
+        for p in team.get("periods", []):
+            low = p.get("low_sample")
+            rows.append(row_for(
+                team_label, p.get("period_name"), p,
+                f"Low sample (fewer than {limit} matches)" if low else "OK",
+            ))
+            fills.append(LOW_SAMPLE_HEX if low else None)
+
+        if team.get("cumulative"):
+            rows.append(row_for(
+                team_label, "Season to date", team["cumulative"], "",
+            ))
+            fills.append(TOTAL_ROW_HEX)
+
+    ws = add_table_sheet(wb, "Progress Analysis", headers, rows, fills)
+
+    if not rows:
+        ws["A2"] = ("No progress analysis in this report. "
+                    "Generate the analysis again to include it.")
+        ws["A2"].font = MUTED_FONT
+
+    # ---- change vs previous period
+    trend_headers = [
+        "Team", "Comparison", "Reliability", "Metric",
+        "Previous", "Current", "Change", "Status",
+    ]
+    trend_rows, trend_fills = [], []
+
+    for team in teams:
+        team_label = get_team_label(team)
+
+        for comp in team.get("comparisons", []):
+            reliable = comp.get("reliable", True)
+            title = f"{comp.get('period_name')} vs {comp.get('previous_period_name')}"
+
+            for c in comp.get("metrics", []):
+                trend_rows.append([
+                    team_label, title,
+                    "OK" if reliable else "Low confidence",
+                    c.get("label"), c.get("previous"), c.get("current"),
+                    c.get("change"), str(c.get("status", "")).title(),
+                ])
+                trend_fills.append(
+                    STATUS_HEX.get(c.get("status")) if reliable
+                    else STATUS_HEX["STABLE"]
+                )
+
+    add_table_sheet(wb, "Change vs Previous", trend_headers, trend_rows, trend_fills)
+
+    # ---- findings
+    finding_rows, finding_fills = [], []
+
+    for team in teams:
+        team_label = get_team_label(team)
+        for f in team.get("findings", []):
+            finding_rows.append([
+                team_label, f.get("category"),
+                str(f.get("severity", "")).title(), f.get("message"),
+            ])
+            finding_fills.append(SEVERITY_HEX.get(f.get("severity")))
+
+    ws = add_table_sheet(
+        wb, "Findings", ["Team", "Type", "Severity", "Finding"],
+        finding_rows, finding_fills,
+    )
+    ws.column_dimensions["D"].width = 110
+    for row in ws.iter_rows(min_row=2):
+        row[3].alignment = Alignment(wrap_text=True, vertical="center")
+
+    # ---- most improved / biggest decline
+    league = deep_analysis(report).get("league") or {}
+    mover_rows, mover_fills = [], []
+
+    for group, key, hex_value in (
+        ("Most improved", "most_improved", STATUS_HEX["IMPROVING"]),
+        ("Biggest decline", "biggest_decline", STATUS_HEX["DECLINING"]),
+    ):
+        for m in league.get(key, []):
+            mover_rows.append([
+                group, m.get("team_name"), m.get("period_name"),
+                m.get("previous"), m.get("current"), m.get("change"),
+            ])
+            mover_fills.append(hex_value)
+
+    add_table_sheet(
+        wb, "Most Improved & Decline",
+        ["Group", "Team", "Period", "Previous Points per Game",
+         "Current Points per Game", "Change"],
+        mover_rows, mover_fills,
+    )
+
+
+# -------------------------------------------------------- trend charts
+def add_trend_chart_sheet(wb, report):
+    ws = wb.create_sheet("Trend Charts")
+    ws.sheet_view.showGridLines = False
+
+    ws["A1"] = "PERFORMANCE TRENDS (PER GAME)"
+    ws["A1"].font = TITLE_FONT
+    ws["A2"] = ("Per-game values keep periods with different numbers of "
+                f"matches comparable. * = fewer than {min_sample(report)} "
+                "matches (low confidence).")
+    ws["A2"].font = MUTED_FONT
+
+    ws.column_dimensions["A"].width = 30
+    for col in range(2, 12):
+        ws.column_dimensions[get_column_letter(col)].width = 18
+
+    row = 4
+    drawn_any = False
+
+    for chart in report.get("team_charts", []):
+        specs, _ = chart_specs(chart)
+        if not specs:
+            continue
+
+        drawn_any = True
+
+        ws.cell(row, 1, get_team_label(chart)).font = Font(
+            bold=True, size=12, color=NAVY_HEX)
+        row += 1
+
+        # ---- data block the charts read from
+        header_row = row
+        ws.cell(header_row, 1, "Period")
+
+        col = 2
+        col_map = {}
+        for spec in specs:
+            first = col
+            for name, _, _ in spec["series"]:
+                ws.cell(header_row, col, name)
+                col += 1
+            col_map[spec["key"]] = (first, col - 1)
+
+        for c in range(1, col):
+            cell = ws.cell(header_row, c)
+            cell.fill = HEADER_FILL
+            cell.font = WHITE_FONT
+            cell.alignment = Alignment(
+                horizontal="center", vertical="center", wrap_text=True)
+        ws.row_dimensions[header_row].height = 32
+
+        labels = specs[0]["labels"]
+        for index, label in enumerate(labels):
+            ws.cell(header_row + 1 + index, 1, label)
+
+            c = 2
+            for spec in specs:
+                for _, values, _ in spec["series"]:
+                    value = values[index] if index < len(values) else None
+                    ws.cell(header_row + 1 + index, c, value)
+                    c += 1
+
+        last_row = header_row + len(labels)
+        row = last_row + 2
+
+        # ---- charts (two per row)
+        for index, spec in enumerate(specs):
+            first_col, last_col = col_map[spec["key"]]
+            is_bar = spec["kind"] == "bar"
+
+            chart_obj = BarChart() if is_bar else LineChart()
+            chart_obj.title = spec["title"]
+            chart_obj.add_data(
+                Reference(ws, min_col=first_col, max_col=last_col,
+                          min_row=header_row, max_row=last_row),
+                titles_from_data=True,
+            )
+            chart_obj.set_categories(
+                Reference(ws, min_col=1, min_row=header_row + 1,
+                          max_row=last_row)
+            )
+
+            chart_obj.x_axis.delete = False
+            chart_obj.y_axis.delete = False
+            chart_obj.y_axis.scaling.min = 0
+            if spec.get("y_max"):
+                chart_obj.y_axis.scaling.max = spec["y_max"]
+
+            chart_obj.dataLabels = DataLabelList()
+            chart_obj.dataLabels.showVal = True
+            chart_obj.dataLabels.showSerName = False
+            chart_obj.dataLabels.showCatName = False
+            chart_obj.dataLabels.showLegendKey = False
+
+            for series, (_, _, hex_value) in zip(chart_obj.series, spec["series"]):
+                if is_bar:
+                    series.graphicalProperties.solidFill = hex_value
+                else:
+                    series.graphicalProperties.line.solidFill = hex_value
+                    series.graphicalProperties.line.width = 28000
+                    series.marker.symbol = "circle"
+                    series.marker.size = 7
+                    series.marker.graphicalProperties.solidFill = hex_value
+                    series.smooth = False
+
+            if is_bar:
+                chart_obj.type = "col"
+                chart_obj.grouping = "clustered"
+            else:
+                chart_obj.legend = None
+                chart_obj.dispBlanksAs = "gap"
+
+            chart_obj.width = 13
+            chart_obj.height = 7.5
+
+            anchor_col = "A" if index % 2 == 0 else "F"
+            anchor_row = row + (index // 2) * 16
+            ws.add_chart(chart_obj, f"{anchor_col}{anchor_row}")
+
+        row += ((len(specs) + 1) // 2) * 16 + 2
+
+    if not drawn_any:
+        ws["A4"] = "No chart data available."
+        ws["A4"].font = MUTED_FONT
+
+
+# ---------------------------------------------------------------- main
+def export_analysis_excel(run):
+    report = run.results_snapshot or {}
+
+    results = report.get("results", [])
+    insights = report.get("insights", [])
+    player_analysis = report.get("player_analysis", [])
+    technical_analysis = report.get("technical_analysis", [])
+
+    wb = Workbook()
+
+    # 1. SUMMARY
+    add_summary_sheet(wb, run, report)
+
+    # 2. GAMES SUMMARY (table + pie chart per period)
+    add_games_summary_sheet(wb, report)
+
+    # 3. TEAM PERFORMANCE
     performance_headers = [
         "Period", "Start Date", "End Date", "Age Group", "Team",
         "Played", "Won", "Drawn", "Lost", "Goals For", "Goals Against",
@@ -170,282 +542,150 @@ def export_analysis_excel(run):
         "Passing Accuracy %",
     ]
 
-    performance_rows = []
-
-    for item in results:
-        performance_rows.append([
-            item.get("period_name"),
-            item.get("start_date"),
-            item.get("end_date"),
-            item.get("age_group"),
+    performance_rows = [
+        [
+            item.get("period_name"), item.get("start_date"),
+            item.get("end_date"), item.get("age_group"),
             get_team_label(item),
-            item.get("played", 0),
-            item.get("won", 0),
-            item.get("drawn", 0),
-            item.get("lost", 0),
-            item.get("goals_for", 0),
-            item.get("goals_against", 0),
-            item.get("goal_difference", 0),
-            item.get("points", 0),
-            item.get("win_percentage", 0),
-            item.get("players_used", 0),
-            item.get("player_appearances", 0),
+            item.get("played", 0), item.get("won", 0), item.get("drawn", 0),
+            item.get("lost", 0), item.get("goals_for", 0),
+            item.get("goals_against", 0), item.get("goal_difference", 0),
+            item.get("points", 0), item.get("win_percentage", 0),
+            item.get("players_used", 0), item.get("player_appearances", 0),
             item.get("starting_appearances", 0),
             item.get("substitute_appearances", 0),
             item.get("unused_substitutes", 0),
             item.get("total_player_minutes", 0),
             item.get("average_minutes_per_appearance", 0),
-            item.get("shots", 0),
-            item.get("shots_on_target", 0),
+            item.get("shots", 0), item.get("shots_on_target", 0),
             item.get("shooting_accuracy", 0),
             item.get("passes_attempted", 0),
-            item.get("passes_completed", 0),
-            item.get("pass_accuracy", 0),
-        ])
-
-    add_table_sheet(
-        wb, "Team Performance", performance_headers, performance_rows
-    )
-
-
-
-    # MATCH RESULTS
-    match_headers = [
-        "Period", "Date", "Age Group", "Team",
-        "Home Team", "Score", "Result", "Away Team",
+            item.get("passes_completed", 0), item.get("pass_accuracy", 0),
+        ]
+        for item in results
     ]
 
-    match_rows = []
+    add_table_sheet(wb, "Team Performance", performance_headers, performance_rows)
+
+    # 4. MATCH RESULTS (coloured by result)
+    match_rows, match_fills = [], []
 
     for item in results:
         for match in item.get("match_results", []):
             match_rows.append([
-                item.get("period_name"),
-                match.get("date", ""),
-                item.get("age_group", ""),
-                get_team_label(item),
+                item.get("period_name"), match.get("date", ""),
+                item.get("age_group", ""), get_team_label(item),
                 match.get("home_team", ""),
                 f'{match.get("home_score", 0)} - {match.get("away_score", 0)}',
-                match.get("result", ""),
-                match.get("away_team", ""),
+                match.get("result", ""), match.get("away_team", ""),
             ])
-
-    match_ws = add_table_sheet(
-        wb, "Match Results", match_headers, match_rows
-    )
-
-    # Colour each match according to its result
-    excel_row = 2
-
-    for item in results:
-        for match in item.get("match_results", []):
-            fill = RESULT_FILLS.get(match.get("result_color"))
-
-            if fill:
-                for cell in match_ws[excel_row]:
-                    cell.fill = fill
-
-            excel_row += 1
-
-
-
-
-    # PERIOD COMPARISONS
-    comparison_headers = [
-        "Team", "Period", "Previous Period", "Metric",
-        "Current Value", "Previous Value", "Change",
-    ]
-
-    comparison_rows = []
-
-    for item in comparisons:
-        current = item.get("current") or {}
-        previous = item.get("previous") or {}
-        changes = item.get("changes") or {}
-
-        for metric, change in changes.items():
-            comparison_rows.append([
-                get_team_label(item),
-                item.get("period_name"),
-                item.get("previous_period_name") or "No previous period",
-                metric.replace("_", " ").title(),
-                current.get(metric, ""),
-                previous.get(metric, "") if previous else "",
-                change if change is not None else "",
-            ])
+            match_fills.append(RESULT_HEX.get(match.get("result_color")))
 
     add_table_sheet(
-        wb, "Period Comparisons", comparison_headers, comparison_rows
+        wb, "Match Results",
+        ["Period", "Date", "Age Group", "Team",
+         "Home Team", "Score", "Result", "Away Team"],
+        match_rows, match_fills,
     )
 
-    # PERFORMANCE INSIGHTS
-    insight_headers = [
-        "Period", "Team", "Category", "Metric", "Status", "Observation"
+    # 5. PROGRESS ANALYSIS (per game), CHANGES, FINDINGS, MOVERS
+    add_progress_sheets(wb, report)
+
+    # 6. TREND CHARTS
+    add_trend_chart_sheet(wb, report)
+
+    # 7. PLAYER MINUTES
+    player_rows = [
+        [
+            item.get("period_name"), item.get("age_group"),
+            get_team_label(item), player.get("player_name"),
+            player.get("appearances", 0), player.get("minutes", 0),
+        ]
+        for item in results
+        for player in item.get("player_details", [])
     ]
-    insight_rows = []
-
-    for item in insights:
-        for insight in item.get("insights", []):
-            insight_rows.append([
-                item.get("period_name"),
-                get_team_label(item),
-                insight.get("category"),
-                insight.get("metric"),
-                insight.get("status"),
-                insight.get("message"),
-            ])
-
     add_table_sheet(
-        wb, "Performance Insights", insight_headers, insight_rows
+        wb, "Player Minutes",
+        ["Period", "Age Group", "Team", "Player",
+         "Appearances", "Total Minutes"],
+        player_rows,
     )
 
-    # PLAYER MINUTES
-    player_headers = [
-        "Period", "Age Group", "Team", "Player",
-        "Appearances", "Total Minutes",
+    # 8. PLAYER PERFORMANCE
+    player_performance_rows = [
+        [
+            period.get("period_name"), team.get("team_name"),
+            player.get("player_name"),
+            player.get("appearances", 0), player.get("starts", 0),
+            player.get("substitute_appearances", 0), player.get("minutes", 0),
+            player.get("average_minutes_per_appearance", 0),
+            player.get("goals", 0), player.get("assists", 0),
+            player.get("pre_assists", 0), player.get("goal_contributions", 0),
+            player.get("shots", 0), player.get("shots_on_target", 0),
+            player.get("goals_per_appearance", 0),
+        ]
+        for period in player_analysis
+        for team in period.get("teams", [])
+        for player in team.get("players", [])
     ]
-    player_rows = []
-
-    for item in results:
-        for player in item.get("player_details", []):
-            player_rows.append([
-                item.get("period_name"),
-                item.get("age_group"),
-                get_team_label(item),
-                player.get("player_name"),
-                player.get("appearances", 0),
-                player.get("minutes", 0),
-            ])
-
     add_table_sheet(
-        wb, "Player Minutes", player_headers, player_rows
-    )
-
-    # PLAYER PERFORMANCE
-    player_performance_headers = [
-        "Period", "Team", "Player",
-        "Appearances", "Starts", "Substitute Appearances",
-        "Total Minutes", "Average Minutes",
-        "Goals", "Assists", "Pre-assists",
-        "Goal Contributions", "Shots", "Shots on Target",
-        "Goals per Appearance",
-    ]
-
-    player_performance_rows = []
-
-    for period in player_analysis:
-        for team in period.get("teams", []):
-            for player in team.get("players", []):
-                player_performance_rows.append([
-                    period.get("period_name"),
-                    team.get("team_name"),
-                    player.get("player_name"),
-                    player.get("appearances", 0),
-                    player.get("starts", 0),
-                    player.get("substitute_appearances", 0),
-                    player.get("minutes", 0),
-                    player.get("average_minutes_per_appearance", 0),
-                    player.get("goals", 0),
-                    player.get("assists", 0),
-                    player.get("pre_assists", 0),
-                    player.get("goal_contributions", 0),
-                    player.get("shots", 0),
-                    player.get("shots_on_target", 0),
-                    player.get("goals_per_appearance", 0),
-                ])
-
-    add_table_sheet(
-        wb,
-        "Player Performance",
-        player_performance_headers,
+        wb, "Player Performance",
+        ["Period", "Team", "Player", "Appearances", "Starts",
+         "Substitute Appearances", "Total Minutes", "Average Minutes",
+         "Goals", "Assists", "Pre-assists", "Goal Contributions",
+         "Shots", "Shots on Target", "Goals per Appearance"],
         player_performance_rows,
     )
 
-
-
-
-
-
-
-
-    # TECHNICAL ANALYSIS
-    shooting_headers = [
-        "Period", "Team", "Matches Played",
-        "Shots", "Shots on Target", "Goals",
-        "Saved", "Blocked", "Off Target", "Player Errors",
-        "Shooting Accuracy %", "Conversion Rate %",
-    ]
-
-    shooting_rows = []
-    breakdown_rows = []
-    goalkeeper_rows = []
-    discipline_rows = []
+    # 9. TECHNICAL ANALYSIS
+    shooting_rows, breakdown_rows = [], []
+    goalkeeper_rows, discipline_rows = [], []
 
     for period in technical_analysis:
-        for team in period.get("teams", []):
+        period_name = period.get("period_name")
 
+        for team in period.get("teams", []):
             shooting = team.get("shooting", {})
             goalkeeping = team.get("goalkeeping", {})
             discipline = team.get("discipline", {})
-
-            period_name = period.get("period_name")
             team_name = get_team_label(team)
 
-            # SHOOTING
             shooting_rows.append([
-                period_name,
-                team_name,
-                team.get("matches_played", 0),
-                shooting.get("shots", 0),
-                shooting.get("shots_on_target", 0),
-                shooting.get("goals", 0),
-                shooting.get("saved", 0),
-                shooting.get("blocked", 0),
-                shooting.get("off_target", 0),
+                period_name, team_name, team.get("matches_played", 0),
+                shooting.get("shots", 0), shooting.get("shots_on_target", 0),
+                shooting.get("goals", 0), shooting.get("saved", 0),
+                shooting.get("blocked", 0), shooting.get("off_target", 0),
                 shooting.get("player_errors", 0),
                 shooting.get("shooting_accuracy", 0),
                 shooting.get("conversion_rate", 0),
             ])
 
-            # SHOT BREAKDOWNS
             for category, items in [
                 ("Outcome", shooting.get("outcomes", [])),
                 ("Delivery Type", shooting.get("delivery_types", [])),
                 ("Body Part", shooting.get("body_parts", [])),
                 ("Shot Location", shooting.get("locations", [])),
             ]:
-                for item in items:
+                for entry in items:
                     breakdown_rows.append([
-                        period_name,
-                        team_name,
-                        category,
-                        item.get("name"),
-                        item.get("count", 0),
+                        period_name, team_name, category,
+                        entry.get("name"), entry.get("count", 0),
                     ])
 
-            # GOALKEEPER PERFORMANCE
-            for player in goalkeeping.get("goalkeepers", []):
+            for gk in goalkeeping.get("goalkeepers", []):
                 goalkeeper_rows.append([
-                    period_name,
-                    team_name,
-                    player.get("player_name"),
-                    player.get("matches_played", 0),
-                    player.get("starts", 0),
-                    player.get("substitute_appearances", 0),
-                    player.get("minutes", 0),
-                    player.get("average_minutes", 0),
-                    player.get("clean_sheets", 0),
-                    player.get("clean_sheet_percentage", 0),
-                    player.get("team_goals_conceded", 0),
-                    player.get("missing_entry_time", 0),
-                    player.get("invalid_time_intervals", 0),
+                    period_name, team_name, gk.get("player_name"),
+                    gk.get("matches_played", 0), gk.get("starts", 0),
+                    gk.get("substitute_appearances", 0), gk.get("minutes", 0),
+                    gk.get("average_minutes", 0), gk.get("clean_sheets", 0),
+                    gk.get("clean_sheet_percentage", 0),
+                    gk.get("team_goals_conceded", 0),
+                    gk.get("missing_entry_time", 0),
+                    gk.get("invalid_time_intervals", 0),
                 ])
 
-            # DISCIPLINE
             discipline_rows.append([
-                period_name,
-                team_name,
-                team.get("matches_played", 0),
+                period_name, team_name, team.get("matches_played", 0),
                 discipline.get("fouls_committed", 0),
                 discipline.get("fouls_won", 0),
                 discipline.get("no_card_fouls", 0),
@@ -455,50 +695,48 @@ def export_analysis_excel(run):
             ])
 
     add_table_sheet(
-        wb,
-        "Shooting Analysis",
-        shooting_headers,
+        wb, "Shooting Analysis",
+        ["Period", "Team", "Matches Played", "Shots", "Shots on Target",
+         "Goals", "Saved", "Blocked", "Off Target", "Player Errors",
+         "Shooting Accuracy %", "Conversion Rate %"],
         shooting_rows,
     )
-
     add_table_sheet(
-        wb,
-        "Shot Breakdowns",
+        wb, "Shot Breakdowns",
         ["Period", "Team", "Breakdown Type", "Category", "Count"],
         breakdown_rows,
     )
-
     add_table_sheet(
-        wb,
-        "Goalkeeper Analysis",
-        [
-            "Period", "Team", "Goalkeeper",
-            "Appearances", "Starts", "Substitute Appearances",
-            "Minutes", "Average Minutes",
-            "Clean Sheets", "Clean Sheet %",
-            "Team Goals Conceded While Appeared",
-            "Missing Entry Time", "Invalid Time Intervals",
-        ],
+        wb, "Goalkeeper Analysis",
+        ["Period", "Team", "Goalkeeper", "Appearances", "Starts",
+         "Substitute Appearances", "Minutes", "Average Minutes",
+         "Clean Sheets", "Clean Sheet %",
+         "Team Goals Conceded While Appeared",
+         "Missing Entry Time", "Invalid Time Intervals"],
         goalkeeper_rows,
     )
-
     add_table_sheet(
-        wb,
-        "Discipline Analysis",
-        [
-            "Period", "Team", "Matches Played",
-            "Fouls Committed", "Fouls Won", "No Card Fouls",
-            "Yellow Cards", "Red Cards", "Total Cards",
-        ],
+        wb, "Discipline Analysis",
+        ["Period", "Team", "Matches Played", "Fouls Committed", "Fouls Won",
+         "No Card Fouls", "Yellow Cards", "Red Cards", "Total Cards"],
         discipline_rows,
     )
 
-
-
-
-
-
-
+    # 10. PERFORMANCE INSIGHTS
+    insight_rows = [
+        [
+            item.get("period_name"), get_team_label(item),
+            insight.get("category"), insight.get("metric"),
+            insight.get("status"), insight.get("message"),
+        ]
+        for item in insights
+        for insight in item.get("insights", [])
+    ]
+    add_table_sheet(
+        wb, "Performance Insights",
+        ["Period", "Team", "Category", "Metric", "Status", "Observation"],
+        insight_rows,
+    )
 
     # PAGE SETUP
     for ws in wb.worksheets:
@@ -512,8 +750,6 @@ def export_analysis_excel(run):
     wb.save(output)
     output.seek(0)
 
-    filename = f"performance_analysis_{run.id}.xlsx"
-
     response = HttpResponse(
         output.getvalue(),
         content_type=(
@@ -522,7 +758,7 @@ def export_analysis_excel(run):
         ),
     )
     response["Content-Disposition"] = (
-        f'attachment; filename="{filename}"'
+        f'attachment; filename="performance_analysis_{run.id}.xlsx"'
     )
 
     return response

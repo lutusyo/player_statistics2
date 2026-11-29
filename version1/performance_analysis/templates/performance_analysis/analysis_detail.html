@@ -390,9 +390,209 @@
 
     {% endif %}
 
-
+    
 
     {% if report %}
+
+
+
+        <!-- GAMES SUMMARY: ONE TABLE + PIE CHART PER PERIOD -->
+        <style>
+            .games-summary-head th {
+                background: #4fb9ff !important;
+                color: #ffffff !important;
+                font-weight: 700;
+            }
+            .games-summary-head .team-subtitle {
+                font-size: 0.7rem;
+                font-weight: 400;
+                opacity: 0.9;
+            }
+            .games-summary-table td,
+            .games-summary-table tbody th {
+                padding-top: 0.9rem;
+                padding-bottom: 0.9rem;
+            }
+        </style>
+
+        <div id="games-summary" class="card shadow-sm border-0 mb-4"
+            style="scroll-margin-top: 90px;">
+
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0">Games Summary &ndash; All Teams</h5>
+            </div>
+
+            <div class="card-body">
+
+                {% for period in report.games_summary %}
+
+                    <h6 class="fw-bold mb-0">{{ period.period_name }}</h6>
+                    <small class="text-muted d-block mb-2">
+                        {{ period.start_date }} &ndash; {{ period.end_date }}
+                    </small>
+
+                    <div class="row g-4 align-items-center {% if not forloop.last %}mb-4{% endif %}">
+
+                        <!-- TABLE -->
+                        <div class="col-xl-8">
+                            <div class="table-responsive">
+                                <table class="table table-bordered text-center align-middle mb-0 games-summary-table">
+
+                                    <thead class="games-summary-head">
+                                        <tr>
+                                            <th></th>
+                                            {% for team in period.teams %}
+                                                <th>
+                                                    {{ team.label }}
+                                                    {% if team.subtitle %}
+                                                        <div class="team-subtitle">{{ team.subtitle }}</div>
+                                                    {% endif %}
+                                                </th>
+                                            {% endfor %}
+                                            <th>TOTAL</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        <tr>
+                                            <th class="fw-bold">GAMES</th>
+                                            {% for team in period.teams %}
+                                                <td class="fs-5">{{ team.played }}</td>
+                                            {% endfor %}
+                                            <td class="fs-5 fw-bold">{{ period.totals.played }}</td>
+                                        </tr>
+
+                                        <tr>
+                                            <th class="fw-bold text-success">WIN</th>
+                                            {% for team in period.teams %}
+                                                <td class="fs-5">{{ team.won }}</td>
+                                            {% endfor %}
+                                            <td class="fs-5 fw-bold">{{ period.totals.won }}</td>
+                                        </tr>
+
+                                        <tr>
+                                            <th class="fw-bold" style="color:#e6b800;">DRAW</th>
+                                            {% for team in period.teams %}
+                                                <td class="fs-5">{{ team.drawn }}</td>
+                                            {% endfor %}
+                                            <td class="fs-5 fw-bold">{{ period.totals.drawn }}</td>
+                                        </tr>
+
+                                        <tr>
+                                            <th class="fw-bold text-danger">LOSE</th>
+                                            {% for team in period.teams %}
+                                                <td class="fs-5">{{ team.lost }}</td>
+                                            {% endfor %}
+                                            <td class="fs-5 fw-bold">{{ period.totals.lost }}</td>
+                                        </tr>
+                                    </tbody>
+
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- PIE CHART -->
+                        <div class="col-xl-4">
+                            {% if period.totals.played %}
+                                <div class="small fw-semibold text-center mb-1">
+                                    Results ({{ period.totals.played }} games)
+                                </div>
+                                <div style="position:relative; height:260px;">
+                                    <canvas id="games-pie-{{ period.period_id }}"></canvas>
+                                </div>
+                            {% else %}
+                                <p class="text-muted text-center mb-0">No games to chart.</p>
+                            {% endif %}
+                        </div>
+
+                    </div>
+
+                {% empty %}
+                    <p class="text-muted mb-0">
+                        No finished matches found for the selected teams and periods.
+                    </p>
+                {% endfor %}
+
+            </div>
+        </div>
+
+        {{ report.games_summary|json_script:"games-summary-data" }}
+
+        <script>
+        document.addEventListener("DOMContentLoaded", function () {
+
+            const dataElement = document.getElementById("games-summary-data");
+            if (!dataElement || typeof Chart === "undefined") return;
+
+            const periods = JSON.parse(dataElement.textContent);
+
+            const COLORS = ["#28a745", "#ffc107", "#dc3545"];        // win, draw, lose
+            const TEXT_COLORS = ["#ffffff", "#212529", "#ffffff"];
+
+            // Draws the percentage inside each slice (skips tiny slices).
+            const sliceLabels = {
+                id: "sliceLabels",
+                afterDatasetsDraw: function (chart) {
+                    const dataset = chart.data.datasets[0];
+                    const arcs = chart.getDatasetMeta(0).data;
+                    const ctx = chart.ctx;
+
+                    arcs.forEach(function (arc, i) {
+                        const pct = dataset.percentages[i];
+                        if (!pct || pct < 4) return;
+
+                        const pos = arc.tooltipPosition();
+                        ctx.save();
+                        ctx.fillStyle = TEXT_COLORS[i];
+                        ctx.font = "bold 14px sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "middle";
+                        ctx.fillText(pct + "%", pos.x, pos.y);
+                        ctx.restore();
+                    });
+                }
+            };
+
+            periods.forEach(function (period) {
+                const canvas = document.getElementById("games-pie-" + period.period_id);
+                if (!canvas) return;
+
+                const labels = period.pie.labels.map(function (name, i) {
+                    return name + " \u2013 " + period.pie.percentages[i] + "% (" + period.pie.values[i] + ")";
+                });
+
+                new Chart(canvas, {
+                    type: "pie",
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: period.pie.values,
+                            percentages: period.pie.percentages,
+                            backgroundColor: COLORS,
+                            borderColor: "#ffffff",
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: "bottom" },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (context) { return context.label; }
+                                }
+                            }
+                        }
+                    },
+                    plugins: [sliceLabels]
+                });
+            });
+        });
+        </script>
+
+
+
 
 
 
@@ -968,10 +1168,128 @@
 
 
 
+        <!-- DEEP ANALYSIS -->
+        <div id="deep-analysis" class="card shadow-sm border-0 mb-4" style="scroll-margin-top: 90px;">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0">Progress Analysis (Per-Game Basis)</h5>
+            </div>
 
+            <div class="card-body">
+                <p class="small text-muted">
+                    {{ report.deep_analysis.settings.note }}
+                    Periods with fewer than {{ report.deep_analysis.settings.min_sample }} matches are flagged as low confidence.
+                </p>
 
+                {% for team in report.deep_analysis.teams %}
+                    <h6 class="fw-bold mt-4">
+                        {{ team.team_name }}{% if team.age_group %} ({{ team.age_group }}){% endif %}
+                    </h6>
 
+                    <!-- Per-game table -->
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered text-center align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-start">Period</th>
+                                    <th>P</th>
+                                    <th>Pts/G</th>
+                                    <th>GF/G</th>
+                                    <th>GA/G</th>
+                                    <th>GD/G</th>
+                                    <th>Win %</th>
+                                    <th title="Share of available points the team actually won">Pts % won</th>
+                                    <th title="Share of points a team with this goal record would normally win (indicator only)">Pts % expected</th>
+                                    <th>Clean sheets %</th>
+                                    <th>Rank</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for p in team.periods %}
+                                    <tr {% if p.low_sample %}class="table-secondary"{% endif %}>
+                                        <td class="text-start">
+                                            {{ p.period_name }}
+                                            {% if p.low_sample %}<span class="badge bg-secondary">Low sample</span>{% endif %}
+                                        </td>
+                                        <td>{{ p.played }}</td>
+                                        <td class="fw-bold">{{ p.points_per_game }}</td>
+                                        <td>{{ p.goals_for_per_game }}</td>
+                                        <td>{{ p.goals_against_per_game }}</td>
+                                        <td>{{ p.goal_difference_per_game }}</td>
+                                        <td>{{ p.win_percentage }}%</td>
+                                        <td>{{ p.points_percentage }}%</td>
+                                        <td>{{ p.expected_points_percentage }}%</td>
+                                        <td>{% if p.clean_sheet_percentage != None %}{{ p.clean_sheet_percentage }}%{% else %}-{% endif %}</td>
+                                        <td>
+                                            {% if p.teams_in_period > 1 %}
+                                                {{ p.rank_in_period }}/{{ p.teams_in_period }}
+                                            {% else %}-{% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                                <tr class="table-dark fw-bold">
+                                    <td class="text-start">Season to date</td>
+                                    <td>{{ team.cumulative.played }}</td>
+                                    <td>{{ team.cumulative.points_per_game }}</td>
+                                    <td>{{ team.cumulative.goals_for_per_game }}</td>
+                                    <td>{{ team.cumulative.goals_against_per_game }}</td>
+                                    <td>{{ team.cumulative.goal_difference_per_game }}</td>
+                                    <td>{{ team.cumulative.win_percentage }}%</td>
+                                    <td>{{ team.cumulative.points_percentage }}%</td>
+                                    <td>{{ team.cumulative.expected_points_percentage }}%</td>
+                                    <td>{% if team.cumulative.clean_sheet_percentage != None %}{{ team.cumulative.clean_sheet_percentage }}%{% else %}-{% endif %}</td>
+                                    <td>-</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
 
+                    <!-- Trend badges -->
+                    {% for comp in team.comparisons %}
+                        <div class="small fw-semibold mt-3">
+                            {{ comp.period_name }} vs {{ comp.previous_period_name }}
+                            {% if not comp.reliable %}<span class="badge bg-secondary">Low-confidence comparison</span>{% endif %}
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            {% for c in comp.metrics %}
+                                <span class="badge {% if c.status == 'IMPROVING' %}bg-success{% elif c.status == 'DECLINING' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                    {{ c.label }}: {{ c.previous }} → {{ c.current }}
+                                </span>
+                            {% endfor %}
+                        </div>
+                    {% endfor %}
+
+                    <!-- Written findings -->
+                    {% for f in team.findings %}
+                        <div class="alert alert-{% if f.severity == 'positive' %}success{% elif f.severity == 'critical' %}danger{% elif f.severity == 'warning' %}warning{% else %}secondary{% endif %} py-2 mb-1">
+                            <strong>{{ f.category }}:</strong> {{ f.message }}
+                        </div>
+                    {% endfor %}
+                    <hr>
+                {% empty %}
+                    <p class="text-muted">No analysis available.</p>
+                {% endfor %}
+
+                <!-- League movers -->
+                <div class="row g-3 mt-2">
+                    <div class="col-md-6">
+                        <h6 class="fw-bold text-success">Most improved (pts/game)</h6>
+                        {% for m in report.deep_analysis.league.most_improved %}
+                            <div>{{ m.team_name }}: {{ m.previous }} → {{ m.current }} ({{ m.change|floatformat:2 }})</div>
+                        {% empty %}
+                            <small class="text-muted">None</small>
+                        {% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="fw-bold text-danger">Biggest decline (pts/game)</h6>
+                        {% for m in report.deep_analysis.league.biggest_decline %}
+                            <div>{{ m.team_name }}: {{ m.previous }} → {{ m.current }} ({{ m.change|floatformat:2 }})</div>
+                        {% empty %}
+                            <small class="text-muted">None</small>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
 
 
 
@@ -1130,20 +1448,6 @@
             </div>
 
         </div>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -1650,22 +1954,7 @@
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        <!-- PERIOD COMPARISON -->
+        <!-- PERIOD COMPARISON
 
         <div id="period-comparison"
 
@@ -1819,351 +2108,172 @@
 
             </div>
 
-        </div>
+        </div> -->
 
 
 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-        <!-- PERFORMANCE CHARTS -->
-
+        <!-- PERFORMANCE CHARTS (per-game) -->
         <div class="mt-5">
-
-            <h5 class="fw-bold mb-4">Performance Trends</h5>
-
-
+            <h5 class="fw-bold mb-1">Performance Trends</h5>
+            <p class="small text-muted mb-4">
+                Charts use per-game values so periods with different numbers of matches
+                are comparable. A hollow diamond marks a period with fewer than
+                {{ report.deep_analysis.settings.min_sample }} matches (low confidence).
+            </p>
 
             {% for chart in report.team_charts %}
-
                 <div class="content-card mb-4">
 
-
-
                     <div class="mb-3">
-
                         <h6 class="fw-bold mb-1">{{ chart.team_name }}</h6>
-
                         <small class="text-muted">{{ chart.age_group }}</small>
-
                     </div>
-
-
 
                     <div class="row g-4">
 
-
-
                         <div class="col-lg-6">
-
-                            <h6 class="small fw-semibold">Points Across Periods</h6>
-
+                            <h6 class="small fw-semibold">Points per Game</h6>
                             <div style="height:280px;">
-
                                 <canvas data-team-id="{{ chart.team_id }}"
-
-                                        data-metric="points"></canvas>
-
+                                        data-metric="points_per_game"></canvas>
                             </div>
-
                         </div>
 
-
-
                         <div class="col-lg-6">
-
-                            <h6 class="small fw-semibold">Goals Scored vs Conceded</h6>
-
+                            <h6 class="small fw-semibold">Goals Scored vs Conceded per Game</h6>
                             <div style="height:280px;">
-
                                 <canvas data-team-id="{{ chart.team_id }}"
-
-                                        data-metric="goals"></canvas>
-
+                                        data-metric="goals_per_game"></canvas>
                             </div>
-
                         </div>
 
-
-
                         <div class="col-lg-6">
-
                             <h6 class="small fw-semibold">Shooting Accuracy</h6>
-
                             <div style="height:280px;">
-
                                 <canvas data-team-id="{{ chart.team_id }}"
-
                                         data-metric="shooting_accuracy"></canvas>
-
                             </div>
-
                         </div>
-
-
 
                         <div class="col-lg-6">
-
                             <h6 class="small fw-semibold">Passing Accuracy</h6>
-
                             <div style="height:280px;">
-
                                 <canvas data-team-id="{{ chart.team_id }}"
-
                                         data-metric="pass_accuracy"></canvas>
-
                             </div>
-
                         </div>
-
-
 
                     </div>
-
                 </div>
-
-
 
             {% empty %}
-
                 <div class="alert alert-warning">
-
                     No chart data available for the selected teams and periods.
-
                 </div>
-
             {% endfor %}
-
         </div>
 
-
-
         <!-- Safely transfer Django data to JavaScript -->
-
         {{ report.team_charts|json_script:"team-chart-data" }}
 
-
-
         <!-- Chart.js library -->
-
         <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-
-
         <script>
-
         document.addEventListener("DOMContentLoaded", function () {
-
-
 
             const dataElement = document.getElementById("team-chart-data");
 
-
-
             if (!dataElement) {
-
                 console.error("Chart data element not found.");
-
                 return;
-
             }
-
-
 
             if (typeof Chart === "undefined") {
-
                 console.error("Chart.js failed to load.");
-
                 return;
-
             }
 
-
-
             const teamCharts = JSON.parse(dataElement.textContent);
-
-
-
             const teamData = {};
-
-
-
             teamCharts.forEach(function (team) {
-
                 teamData[team.team_id] = team;
-
             });
 
-
+            // One place that defines what each chart shows.
+            const CHART_CONFIG = {
+                points_per_game: {
+                    type: "line",
+                    suggestedMax: 3,
+                    series: [{ label: "Points per game", key: "points_per_game" }]
+                },
+                goals_per_game: {
+                    type: "bar",
+                    series: [
+                        { label: "Goals scored per game", key: "goals_for_per_game" },
+                        { label: "Goals conceded per game", key: "goals_against_per_game" }
+                    ]
+                },
+                shooting_accuracy: {
+                    type: "line",
+                    series: [{ label: "Shooting accuracy (%)", key: "shooting_accuracy" }]
+                },
+                pass_accuracy: {
+                    type: "line",
+                    series: [{ label: "Passing accuracy (%)", key: "pass_accuracy" }]
+                }
+            };
 
             document.querySelectorAll("canvas[data-metric]").forEach(function (canvas) {
 
+                const team = teamData[canvas.dataset.teamId];
+                const config = CHART_CONFIG[canvas.dataset.metric];
 
+                if (!team || !config) return;
 
-                const teamId = canvas.dataset.teamId;
+                const lowSample = team.low_sample || [];
 
-                const metric = canvas.dataset.metric;
-
-                const team = teamData[teamId];
-
-
-
-                if (!team) return;
-
-
-
-                let datasets = [];
-
-                let chartType = "line";
-
-
-
-                if (metric === "goals") {
-
-
-
-                    chartType = "bar";
-
-
-
-                    datasets = [
-
-                        {
-
-                            label: "Goals Scored",
-
-                            data: team.goals_for
-
-                        },
-
-                        {
-
-                            label: "Goals Conceded",
-
-                            data: team.goals_against
-
-                        }
-
-                    ];
-
-
-
-                } else {
-
-
-
-                    const labels = {
-
-                        points: "Points",
-
-                        shooting_accuracy: "Shooting Accuracy (%)",
-
-                        pass_accuracy: "Passing Accuracy (%)"
-
+                const datasets = config.series.map(function (s) {
+                    const dataset = {
+                        label: s.label,
+                        data: team[s.key]
                     };
 
-
-
-                    datasets = [{
-
-                        label: labels[metric],
-
-                        data: team[metric]
-
-                    }];
-
-                }
-
-
-
-                new Chart(canvas, {
-
-                    type: chartType,
-
-
-
-                    data: {
-
-                        labels: team.labels,
-
-                        datasets: datasets
-
-                    },
-
-
-
-                    options: {
-
-                        responsive: true,
-
-                        maintainAspectRatio: false,
-
-
-
-                        interaction: {
-
-                            intersect: false,
-
-                            mode: "index"
-
-                        },
-
-
-
-                        plugins: {
-
-                            legend: {
-
-                                display: true,
-
-                                position: "bottom"
-
-                            }
-
-                        },
-
-
-
-                        scales: {
-
-                            y: {
-
-                                beginAtZero: true
-
-                            }
-
-                        }
-
+                    // Line charts: hollow diamond for low-sample periods
+                    if (config.type === "line") {
+                        dataset.tension = 0.2;
+                        dataset.pointRadius = 6;
+                        dataset.pointStyle = lowSample.map(function (low) {
+                            return low ? "rectRot" : "circle";
+                        });
+                        dataset.pointBackgroundColor = lowSample.map(function (low) {
+                            return low ? "#ffffff" : undefined;
+                        });
+                        dataset.pointBorderWidth = 2;
                     }
-
+                    return dataset;
                 });
 
+                const yScale = { beginAtZero: true };
+                if (config.suggestedMax) yScale.suggestedMax = config.suggestedMax;
 
-
+                new Chart(canvas, {
+                    type: config.type,
+                    data: { labels: team.labels, datasets: datasets },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { intersect: false, mode: "index" },
+                        plugins: { legend: { display: true, position: "bottom" } },
+                        scales: { y: yScale }
+                    }
+                });
             });
-
-
-
         });
-
         </script>
-
-
-
-
-
-
 
 
 
