@@ -23,6 +23,9 @@ from reportlab.platypus import (
     KeepTogether,
 )
 from reportlab.platypus import Image as PDFImage
+from django.core.files.storage import default_storage
+from reportlab.lib.utils import ImageReader
+from PIL import Image as PILImage
 
 from .export_helpers import (
     BLUE_HEX,
@@ -35,6 +38,10 @@ from .export_helpers import (
     findings_table,
     games_summary_periods,
     games_summary_table,
+    LEAGUE_NOTE,
+    league_periods,
+    league_table_caption,
+    league_table_rows,
     get_squad_photo_bytes,
     get_team_label,
     league_movers_table,
@@ -182,20 +189,88 @@ def make_table(headers, rows, widths=None, row_colors=None,
     return table
 
 
-def add_page_number(canvas, doc):
+
+
+
+
+def get_team_logo_bytes(report):
+    logo_path = report.get("team_logo_path")
+
+    if not logo_path or not default_storage.exists(logo_path):
+        return None
+
+    with default_storage.open(logo_path, "rb") as logo_file:
+        raw_bytes = logo_file.read()
+
+    with PILImage.open(BytesIO(raw_bytes)) as image:
+        output = BytesIO()
+        image.convert("RGBA").save(output, format="PNG")
+
+    return output.getvalue()
+
+
+
+
+
+def add_page_number(canvas, doc, logo_bytes=None):
     canvas.saveState()
+
     page_width, page_height = doc.pagesize
 
+    # -------------------------------------------------
+    # AZAM FC LOGO - EVERY PAGE
+    # -------------------------------------------------
+    if logo_bytes:
+        with PILImage.open(BytesIO(logo_bytes)) as image:
+            image_width, image_height = image.size
+
+        max_width = 16 * mm
+        max_height = 16 * mm
+
+        ratio = min(
+            max_width / image_width,
+            max_height / image_height,
+        )
+
+        display_width = image_width * ratio
+        display_height = image_height * ratio
+
+        canvas.drawImage(
+            ImageReader(BytesIO(logo_bytes)),
+            12 * mm,
+            page_height - 20 * mm,
+            width=display_width,
+            height=display_height,
+            mask="auto",
+        )
+
+    # -------------------------------------------------
+    # FOOTER
+    # -------------------------------------------------
     canvas.setStrokeColor(colors.HexColor("#D5DDE5"))
-    canvas.line(15 * mm, 13 * mm, page_width - 15 * mm, 13 * mm)
+    canvas.line(
+        15 * mm,
+        13 * mm,
+        page_width - 15 * mm,
+        13 * mm,
+    )
 
     canvas.setFont("Helvetica", 8)
     canvas.setFillColor(DARK_GREY)
-    canvas.drawString(15 * mm, 8 * mm, "Football Performance Analysis")
-    canvas.drawRightString(page_width - 15 * mm, 8 * mm, f"Page {doc.page}")
+
+    canvas.drawString(
+        15 * mm,
+        8 * mm,
+        "Football Performance Analysis",
+    )
+
+    canvas.drawRightString(
+        page_width - 15 * mm,
+        8 * mm,
+        f"Page {doc.page}",
+    )
 
     canvas.restoreState()
-
 
 def empty_note(text, styles):
     return Paragraph(text, styles["SmallText"])
@@ -329,6 +404,68 @@ def section_games_summary(report, styles, doc):
 
     for period in periods:
         flowables.append(games_summary_block(period, styles, doc.width))
+
+    return flowables
+
+
+
+# --------------------------------------------------------- league tables
+def section_league_tables(report, styles):
+    flowables = [
+        Paragraph("League Standings", styles["SectionHeading"]),
+        Paragraph(escape(LEAGUE_NOTE), styles["MutedText"]),
+        Spacer(1, 3 * mm),
+    ]
+
+    periods = league_periods(report)
+
+    if not periods:
+        flowables.append(empty_note(
+            "No league standings in this report. Generate the analysis "
+            "again to include them.", styles))
+        return flowables
+
+    for period in periods:
+        flowables.append(Paragraph(
+            f"<b>{escape(str(period.get('period_name', '-')))}</b> - "
+            f"standings as at {escape(str(period.get('as_of_date', '-')))}",
+            styles["SmallText"],
+        ))
+        flowables.append(Spacer(1, 2 * mm))
+
+        tables = period.get("tables") or []
+
+        if not tables:
+            flowables.append(empty_note(
+                "No league competition matches found for the selected teams "
+                "in this period.", styles))
+            flowables.append(Spacer(1, 4 * mm))
+            continue
+
+        for table in tables:
+            headers, rows, hexes, bold = league_table_rows(table)
+
+            block = [
+                Paragraph(f"<b>{escape(league_table_caption(table))}</b>",
+                          styles["SmallText"]),
+                Spacer(1, 1.5 * mm),
+                make_table(
+                    headers, rows,
+                    [14 * mm, 14 * mm, 70 * mm] + [16 * mm] * 8,
+                    row_colors=[hx(h) if h else None for h in hexes],
+                    bold_rows=bold,
+                ),
+            ]
+
+            if table.get("warning"):
+                block.append(Spacer(1, 1 * mm))
+                block.append(Paragraph(
+                    f"<b>Note:</b> {escape(table['warning'])}",
+                    styles["MutedText"],
+                ))
+
+            block.append(Spacer(1, 5 * mm))
+            flowables.append(KeepTogether(block))
 
     return flowables
 
@@ -1046,7 +1183,7 @@ def export_analysis_pdf(run):
         pagesize=landscape(A4),
         rightMargin=12 * mm,
         leftMargin=12 * mm,
-        topMargin=15 * mm,
+        topMargin=25 * mm,
         bottomMargin=19 * mm,
         title=analysis.get("name", run.analysis.name),
         author="Football Performance Analysis",
@@ -1061,6 +1198,9 @@ def export_analysis_pdf(run):
 
     story.append(PageBreak())
     story += section_games_summary(report, styles, doc)
+
+    story.append(PageBreak())
+    story += section_league_tables(report, styles)
 
     story += section_squad_photo(report, styles, doc)
 
@@ -1083,10 +1223,18 @@ def export_analysis_pdf(run):
     story.append(PageBreak())
     story += section_insights(report, styles)
 
+    # Load the Azam FC logo from the report snapshot.
+    logo_bytes = get_team_logo_bytes(report)
+
+
+    def draw_page(canvas, doc):
+        add_page_number(canvas, doc, logo_bytes)
+
+
     doc.build(
         story,
-        onFirstPage=add_page_number,
-        onLaterPages=add_page_number,
+        onFirstPage=draw_page,
+        onLaterPages=draw_page,
     )
 
     buffer.seek(0)

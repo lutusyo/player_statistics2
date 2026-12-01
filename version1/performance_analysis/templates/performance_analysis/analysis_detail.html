@@ -1,89 +1,58 @@
 
 
 {% extends "performance_analysis/base.html" %}
-
-
-
 {% block title %}{{ analysis.name }} | Performance Analysis{% endblock %}
 
 {% block page_heading %}Analysis Details{% endblock %}
-
-
-
 {% block content %}
 
 
 
-<div id="report-top" class="d-flex gap-2 flex-wrap"
-
+<div id="report-top" class="d-flex gap-2 flex-wrap align-items-start"
      style="scroll-margin-top: 90px;">
 
     <form method="POST"
-
           action="{% url 'performance_analysis:generate_analysis' analysis.pk %}">
-
         {% csrf_token %}
-
         <button type="submit" class="btn btn-primary">
-
             <i class="bi bi-graph-up-arrow"></i>
-
             Generate Analysis
-
         </button>
-
-
-
-        <a href="{% url 'performance_analysis:export_excel' analysis.pk %}"
-
-        class="btn btn-success">
-
-            <i class="bi bi-file-earmark-excel"></i>
-
-            Export Excel
-
-        </a>
-
-        <a href="{% url 'performance_analysis:export_pdf' analysis.pk %}"
-
-        class="btn btn-danger">
-
-            <i class="bi bi-file-earmark-pdf"></i>
-
-            Export PDF
-
-        </a>
-
-
-
-        <a href="{% url 'performance_analysis:export_pptx' analysis.pk %}"
-
-        class="btn btn-warning">
-
-            <i class="bi bi-file-earmark-ppt"></i>
-
-            Export PowerPoint
-
-        </a>
-
-
-
-
-
     </form>
 
-
+    {% if report %}
+        <a href="{% url 'performance_analysis:export_excel' analysis.pk %}"
+           class="btn btn-success">
+            <i class="bi bi-file-earmark-excel"></i> Export Excel
+        </a>
+        <a href="{% url 'performance_analysis:export_pdf' analysis.pk %}"
+           class="btn btn-danger">
+            <i class="bi bi-file-earmark-pdf"></i> Export PDF
+        </a>
+        <a href="{% url 'performance_analysis:export_pptx' analysis.pk %}"
+           class="btn btn-warning">
+            <i class="bi bi-file-earmark-ppt"></i> Export PowerPoint
+        </a>
+    {% else %}
+        <button type="button" class="btn btn-success" disabled
+                title="Generate the analysis first">
+            <i class="bi bi-file-earmark-excel"></i> Export Excel
+        </button>
+        <button type="button" class="btn btn-danger" disabled
+                title="Generate the analysis first">
+            <i class="bi bi-file-earmark-pdf"></i> Export PDF
+        </button>
+        <button type="button" class="btn btn-warning" disabled
+                title="Generate the analysis first">
+            <i class="bi bi-file-earmark-ppt"></i> Export PowerPoint
+        </button>
+    {% endif %}
 
     <a href="{% url 'performance_analysis:dashboard' %}"
-
        class="btn btn-outline-secondary">
-
         <i class="bi bi-arrow-left"></i> Back to Dashboard
-
     </a>
-
 </div>
-
 
 
 <div class="content-card mb-4">
@@ -591,6 +560,114 @@
         });
         </script>
 
+
+
+
+
+
+
+        <!-- LEAGUE STANDINGS -->
+        <div id="league-standings" class="card shadow-sm border-0 mb-4"
+            style="scroll-margin-top: 90px;">
+
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0">League Standings</h5>
+            </div>
+
+            <div class="card-body">
+
+                <p class="small text-muted">
+                    Built from every finished match recorded for the competition, from
+                    its start up to the period end date. Ranked by points, goal
+                    difference, then goals scored. +/- shows the change in position
+                    since the end of the previous period. Highlighted rows are Azam
+                    teams (darker = selected for this analysis).
+                </p>
+
+                {% for period in report.league_tables %}
+
+                    <h6 class="fw-bold mb-0">{{ period.period_name }}</h6>
+                    <small class="text-muted d-block mb-3">
+                        Standings as at {{ period.as_of_date }}
+                    </small>
+
+                    {% for table in period.tables %}
+                        <div class="border rounded p-3 mb-3">
+
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                <div>
+                                    <span class="fw-bold">{{ table.title }}</span>
+                                    <span class="badge bg-secondary ms-1">{{ table.competition_type }}</span>
+                                </div>
+                                <small class="text-muted">
+                                    {{ table.matches_counted }} matches counted
+                                    &middot; last recorded {{ table.last_match_date }}
+                                </small>
+                            </div>
+
+                            {% if table.warning %}
+                                <div class="alert alert-warning py-2 small">{{ table.warning }}</div>
+                            {% endif %}
+
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered align-middle text-center mb-0">
+                                    <thead class="table-dark">
+                                        <tr>
+                                            <th>Pos</th>
+                                            <th>+/-</th>
+                                            <th class="text-start">Team</th>
+                                            <th>P</th>
+                                            <th>W</th>
+                                            <th>D</th>
+                                            <th>L</th>
+                                            <th>GF</th>
+                                            <th>GA</th>
+                                            <th>GD</th>
+                                            <th>Pts</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for row in table.rows %}
+                                            <tr class="{% if row.is_selected %}table-warning fw-bold{% elif row.is_ours %}table-info{% endif %}">
+                                                <td>{{ row.position }}</td>
+                                                <td>
+                                                    {% if row.position_change is None %}-
+                                                    {% elif row.position_change > 0 %}<span class="text-success">&#9650; {{ row.position_change }}</span>
+                                                    {% elif row.position_change < 0 %}<span class="text-danger">&#9660; {{ row.position_change|cut:"-" }}</span>
+                                                    {% else %}={% endif %}
+                                                </td>
+                                                <td class="text-start">{{ row.team_name }}</td>
+                                                <td>{{ row.played }}</td>
+                                                <td>{{ row.won }}</td>
+                                                <td>{{ row.drawn }}</td>
+                                                <td>{{ row.lost }}</td>
+                                                <td>{{ row.goals_for }}</td>
+                                                <td>{{ row.goals_against }}</td>
+                                                <td>{{ row.goal_difference }}</td>
+                                                <td class="fw-bold">{{ row.points }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                        </div>
+                    {% empty %}
+                        <p class="text-muted small mb-4">
+                            No league competition matches found for the selected teams
+                            in this period.
+                        </p>
+                    {% endfor %}
+
+                {% empty %}
+                    <p class="text-muted mb-0">
+                        No league standings in this report. Click Generate Analysis
+                        to include them.
+                    </p>
+                {% endfor %}
+
+            </div>
+        </div>
 
 
 
@@ -1243,6 +1320,12 @@
                         </table>
                     </div>
 
+
+
+
+
+
+
                     <!-- Trend badges -->
                     {% for comp in team.comparisons %}
                         <div class="small fw-semibold mt-3">
@@ -1251,9 +1334,13 @@
                         </div>
                         <div class="d-flex flex-wrap gap-2 mb-2">
                             {% for c in comp.metrics %}
-                                <span class="badge {% if c.status == 'IMPROVING' %}bg-success{% elif c.status == 'DECLINING' %}bg-danger{% else %}bg-secondary{% endif %}">
+
+
+                                <span class="badge {% if not comp.reliable %}bg-secondary{% elif c.status == 'IMPROVING' %}bg-success{% elif c.status == 'DECLINING' %}bg-danger{% else %}bg-secondary{% endif %}">
                                     {{ c.label }}: {{ c.previous }} → {{ c.current }}
                                 </span>
+
+
                             {% endfor %}
                         </div>
                     {% endfor %}
@@ -1950,169 +2037,6 @@
             </div>
 
         </div>
-
-
-
-
-        <!-- PERIOD COMPARISON
-
-        <div id="period-comparison"
-
-            class="card shadow-sm border-0 mb-4"
-
-            style="scroll-margin-top: 90px;">
-
-
-
-            <div class="card-header bg-dark text-white">
-
-                <h5 class="mb-0">Period Comparison</h5>
-
-            </div>
-
-
-
-            <div class="card-body">
-
-
-
-                {% for item in report.comparisons %}
-
-
-
-                    <h6 class="fw-bold mt-3 mb-2">
-
-                        {{ item.team_name }} —
-
-                        {{ item.period_name }}
-
-                    </h6>
-
-
-
-                    <small class="text-muted">
-
-                        Compared with {{ item.previous_period_name|default:"Previous Period" }}
-
-                    </small>
-
-
-
-                    <div class="table-responsive mt-2 mb-4">
-
-                        <table class="table table-sm table-bordered align-middle">
-
-
-
-                            <thead class="table-light">
-
-                                <tr>
-
-                                    <th>Performance Metric</th>
-
-                                    <th>Change</th>
-
-                                    <th>Unit</th>
-
-                                </tr>
-
-                            </thead>
-
-
-
-                            <tbody>
-
-                                {% for metric, change in item.changes.items %}
-
-                                    {% if change != None %}
-
-                                        <tr>
-
-                                            <td>{{ metric|cut:"_"|title }}</td>
-
-
-
-                                            <td class="fw-bold">
-
-                                                {% if change > 0 %}
-
-                                                    <span class="text-success">+{{ change }}</span>
-
-                                                {% elif change < 0 %}
-
-                                                    <span class="text-danger">{{ change }}</span>
-
-                                                {% else %}
-
-                                                    {{ change }}
-
-                                                {% endif %}
-
-                                            </td>
-
-
-
-                                            <td>
-
-                                                {% if metric in item.percentage_metrics %}
-
-                                                    Percentage points
-
-                                                {% else %}
-
-                                                    Value
-
-                                                {% endif %}
-
-                                            </td>
-
-                                        </tr>
-
-                                    {% endif %}
-
-                                {% empty %}
-
-                                    <tr>
-
-                                        <td colspan="3" class="text-center text-muted">
-
-                                            No comparison data available.
-
-                                        </td>
-
-                                    </tr>
-
-                                {% endfor %}
-
-                            </tbody>
-
-
-
-                        </table>
-
-                    </div>
-
-
-
-                {% empty %}
-
-                    <p class="text-muted mb-0">
-
-                        No period comparisons available.
-
-                    </p>
-
-                {% endfor %}
-
-
-
-            </div>
-
-        </div> -->
-
-
-
-
 
 
         <!-- PERFORMANCE CHARTS (per-game) -->

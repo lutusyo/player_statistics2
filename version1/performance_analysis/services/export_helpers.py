@@ -311,3 +311,63 @@ def chart_specs(chart):
             specs.append(spec)
 
     return specs, any(low)
+
+
+# ------------------------------------------------------------ league tables
+LEAGUE_HEADERS = ["Pos", "+/-", "Team", "P", "W", "D", "L", "GF", "GA", "GD", "Pts"]
+LEAGUE_SELECTED_HEX = "FFE699"   # team(s) analysed in this report
+LEAGUE_OURS_HEX = "FFF2CC"       # other academy teams in the same table
+
+LEAGUE_NOTE = (
+    "Standings are built from every finished match recorded for the "
+    "competition from its start up to the period end date. Ranked by points, "
+    "goal difference, then goals scored. +/- is the change in position since "
+    "the end of the previous period. Highlighted rows are Azam teams "
+    "(darker = team selected for this analysis)."
+)
+
+
+def league_periods(report):
+    return report.get("league_tables") or []
+
+
+def league_position_change(change):
+    if change is None:
+        return "-"
+    if change == 0:
+        return "="
+    return f"+{change}" if change > 0 else str(change)
+
+
+def league_table_rows(table):
+    """Returns (headers, rows, row_hex_colours, bold_row_numbers)."""
+    rows, hexes, bold = [], [], []
+
+    for index, r in enumerate(table.get("rows") or [], start=1):
+        rows.append([
+            r.get("position"),
+            league_position_change(r.get("position_change")),
+            r.get("team_name"),
+            r.get("played"), r.get("won"), r.get("drawn"), r.get("lost"),
+            r.get("goals_for"), r.get("goals_against"),
+            r.get("goal_difference"), r.get("points"),
+        ])
+
+        if r.get("is_selected"):
+            hexes.append(LEAGUE_SELECTED_HEX)
+            bold.append(index)
+        elif r.get("is_ours"):
+            hexes.append(LEAGUE_OURS_HEX)
+        else:
+            hexes.append(None)
+
+    return LEAGUE_HEADERS, rows, hexes, bold
+
+
+def league_table_caption(table):
+    kind = f" ({table.get('competition_type')})" if table.get("competition_type") else ""
+    return (
+        f"{table.get('title', '-')}{kind}  |  "
+        f"{table.get('matches_counted', 0)} matches counted, "
+        f"last recorded {table.get('last_match_date', '-')}"
+    )

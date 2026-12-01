@@ -11,6 +11,7 @@ from version1.performance_analysis.models import AnalysisPeriodSquadPhoto
 
 from version1.performance_analysis.services.insights_engine import build_deep_analysis
 from version1.performance_analysis.services.games_summary import build_games_summary
+from version1.performance_analysis.services.league_table import build_league_tables
 
 
 def build_player_analysis(analysis):
@@ -51,6 +52,7 @@ def build_analysis_report(analysis):
         analysis, results, player_analysis=player_analysis
     )
     games_summary = build_games_summary(results)
+    league_tables = build_league_tables(analysis)
 
     # Compare periods
     comparisons = build_period_comparisons(analysis, results)
@@ -60,6 +62,33 @@ def build_analysis_report(analysis):
 
     periods = list(
         analysis.periods.all().order_by("order")
+    )
+
+    # Get the selected teams across all reporting periods
+    selected_team_ids = set()
+
+    for period in periods:
+        selected_team_ids.update(
+            get_period_teams(analysis, period)
+        )
+
+    # Get the Azam FC logo from one of the selected academy teams
+    team_logo = (
+        Team.objects
+        .filter(
+            id__in=selected_team_ids,
+            team_type="OUR_TEAM",
+            logo__isnull=False,
+        )
+        .exclude(logo="")
+        .order_by("id")
+        .first()
+    )
+
+    team_logo_path = (
+        team_logo.logo.name
+        if team_logo and team_logo.logo
+        else ""
     )
 
     period_data = [
@@ -188,6 +217,9 @@ def build_analysis_report(analysis):
         team_charts.append(chart)
 
     return {
+        
+        "team_logo_path": team_logo_path,
+
         "analysis": {
             "id": analysis.id,
             "name": analysis.name,
@@ -206,4 +238,6 @@ def build_analysis_report(analysis):
         "squad_photos": squad_photos,
         "deep_analysis": deep_analysis,
         "games_summary": games_summary,
+        "league_tables": league_tables,
+       
     }

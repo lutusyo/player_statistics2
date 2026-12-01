@@ -40,7 +40,8 @@ def _result_percentages(won, drawn, lost):
         return 0, 0, 0
     win = round(won / total * 100, 1)
     draw = round(drawn / total * 100, 1)
-    loss = round(100 - win - draw, 1)
+    # '+ 0.0' turns a tiny negative rounding result (-0.0) into 0.0
+    loss = max(round(100 - win - draw, 1), 0.0) + 0.0
     return win, draw, loss
 
 
