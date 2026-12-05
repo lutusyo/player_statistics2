@@ -146,10 +146,10 @@ class Match(models.Model):
 
 
     # Post-match technical review
-    methodology_review = models.TextField(
-        blank=True, 
-        null=True, 
-        help_text="Methodolgy Director's post Match observations, strength, weaknesses, and areas for improvement. ")
+    methodology_review = models.TextField(blank=True,  null=True, 
+    help_text="Methodolgy Director's post Match observations, strength, weaknesses, and areas for improvement. ")
+    
+    full_match_video_url = models.URLField(max_length=500, null=True, blank=True, help_text="Link to the full match video")
 
 
     def __str__(self):

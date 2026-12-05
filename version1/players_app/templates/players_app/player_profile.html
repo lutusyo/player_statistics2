@@ -1,0 +1,142 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+    <head><meta charset="utf-8">
+        <title>{{ player.full_name }} - Profile</title>
+        {% if pdf %}<base href="{{ request.scheme }}://{{ request.get_host }}/">{% endif %}
+
+    <style>
+        :root{--navy:#0f1f4d;--or:#f47b20;--sky:#a9c4ee;--mut:#5a6788;--line:#dbe2ef}
+        @page{size:A4;margin:0}
+        *{box-sizing:border-box}
+        body{margin:0;background:#e9edf5;font-family:Arial,Helvetica,sans-serif;color:var(--navy);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .bar{max-width:210mm;margin:12px auto;text-align:right}
+        .bar a,.bar button{background:var(--or);color:#fff;border:0;padding:8px 14px;border-radius:6px;font:600 13px Arial;text-decoration:none;cursor:pointer;margin-left:6px}
+        .page{width:210mm;min-height:297mm;margin:0 auto;background:#fff;display:grid;grid-template-columns:70mm 1fr;box-shadow:0 2px 16px rgba(0,0,0,.15)}
+        .side{background:var(--navy);color:#fff;padding:7mm 5mm;border-right:1.4mm solid var(--or)}
+        .logo{width:24mm;height:24mm;border-radius:50%;background:#fff;display:block;margin:0 auto 5mm;object-fit:contain}
+        .side img.ph{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:2mm;display:block;margin-bottom:3mm}
+        .side img.sm{aspect-ratio:4/3}
+        .facts{margin:4mm 0}.facts div{display:flex;justify-content:space-between;padding:2mm 0;border-top:.2mm solid #2c3f7a;font-size:8.5pt}
+        .facts span{color:var(--sky)}.facts b{font-size:10pt}
+        .main{padding:9mm 8mm}
+        h1{font-size:30pt;line-height:1;margin:0}
+        .role{color:var(--or);font-size:11pt;margin:2mm 0 4mm}
+        .flag{position:absolute;right:8mm;top:9mm;width:16mm}
+        .main{position:relative}
+        .watch{display:inline-block;background:var(--or);color:#fff;font-weight:700;font-size:9pt;padding:2mm 4mm;border-radius:5mm;text-decoration:none}
+        .vurl{font-size:8pt;color:var(--mut);margin-left:2mm}
+        .season{margin-top:5mm}
+        .big{display:flex;align-items:center;gap:3mm}
+        .big .n{font-size:38pt;font-weight:700;color:var(--or);line-height:1}
+        .big b{font-size:13pt;display:block}.big small{color:var(--mut);font-size:9pt}
+        table{width:100%;border-collapse:collapse;font-size:8pt;margin-top:2mm}
+        th{background:var(--navy);color:#fff;padding:1.6mm 2mm;text-align:center}
+        td{padding:1.6mm 2mm;text-align:center;border-bottom:.2mm solid var(--line)}
+        th:first-child,td:first-child{text-align:left}
+        tr.tot td{background:#fdeadb;font-weight:700}
+        h2{font-size:13pt;margin:6mm 0 2mm}
+        .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm}
+        .tile{border-top:.8mm solid var(--or);padding-top:1.5mm;font-size:8pt}
+        .tile h3{font-size:9pt;margin:0 0 1mm}.tile .n{font-size:22pt;font-weight:700;color:var(--or)}
+        .tile p{color:var(--mut);margin:1mm 0 0}
+        .nat{display:grid;grid-template-columns:1fr 1fr;gap:3mm;margin-top:4mm}
+        .nat img{width:100%;aspect-ratio:1/.9;object-fit:cover;border-radius:2mm;display:block}
+        .cap{font-size:7pt;color:var(--mut);margin-top:1mm}
+        ul.st{list-style:none;padding:0;margin:0;font-size:9pt}
+        ul.st li{padding-left:5mm;position:relative;margin:1.6mm 0}
+        ul.st li:before{content:"";position:absolute;left:0;top:1.2mm;width:2.2mm;height:2.2mm;background:var(--or)}
+        @media print{body{background:#fff}.bar{display:none}.page{box-shadow:none;margin:0}}
+        </style>
+    </head>
+
+    <body>
+
+        {% if not pdf %}
+            <div class="bar">
+            <button onclick="window.print()">Print</button>
+            <a href="{% url 'players_app:player_profile_pdf' player.pk %}">Download PDF</a>
+            </div>
+        {% endif %}
+
+        <div class="page">
+        <aside class="side">
+        {% if player.team.logo %}<img class="logo" src="{{ player.team.logo.url }}" alt="">{% endif %}
+        {% if gallery.main %}<img class="ph" src="{{ gallery.main.image.url }}" alt="{{ player.full_name }}">
+        {% elif player.main_photo_url %}<img class="ph" src="{{ player.main_photo_url }}" alt="">{% endif %}
+
+        <div class="facts">
+            <div><span>Position</span><b>{{ player.position }}</b></div>
+            <div><span>Shirt number</span><b>{{ player.jersey_number }}</b></div>
+            <div><span>Date of birth</span><b>{{ dob|date:"F j, Y" }}</b></div>
+            <div><span>Age</span><b>{{ age }} years</b></div>
+            {% if height %}<div><span>Height</span><b>{{ height|floatformat:"-1" }} cm</b></div>{% endif %}
+            {% if weight %}<div><span>Weight</span><b>{{ weight|floatformat:"-1" }} kg</b></div>{% endif %}
+            {% if player.bmi %}<div><span>BMI</span><b>{{ player.bmi }}</b></div>{% endif %}
+            <div><span>Preferred foot</span><b>{{ player.foot_preference }}</b></div>
+        </div>
+
+        {% for p in gallery.action|slice:":2" %}
+            <img class="ph sm" src="{{ p.image.url }}" alt="">
+        {% endfor %}
+        </aside>
+
+        <main class="main">
+        <img class="flag" src="{% static 'img/tanzania.png' %}" alt="" onerror="this.remove()">
+        <h1>{{ player.name }} {{ player.second_name }}<br>{{ player.surname }}</h1>
+        <div class="role">{{ player.position }}, {{ player.team|default:"" }}, #{{ player.jersey_number }}</div>
+
+        {% if video %}
+        <a class="watch" href="{{ video.url }}">&#9654; Watch video on {{ video.get_platform_display }}</a>
+        <span class="vurl">{{ video.url }}</span>
+        {% endif %}
+
+        {% for s in seasons %}
+        <section class="season">
+            <div class="big"><span class="n">{{ s.total.games }}</span>
+            <div><b>{{ s.season }} season</b><small>Club games</small></div></div>
+            <table>
+            <tr><th>Competition</th><th>Games</th><th>Mins</th>
+                {% if show_events %}<th>Goals</th><th>Assists</th>{% endif %}<th>Starts</th>
+                {% if show_cards %}<th>Yellow</th><th>Red</th>{% endif %}</tr>
+            {% for r in s.rows %}
+            <tr><td>{{ r.competition }}</td><td>{{ r.games }}</td><td>{{ r.mins }}</td>
+                {% if show_events %}<td>{{ r.goals }}</td><td>{{ r.assists }}</td>{% endif %}<td>{{ r.starts }}</td>
+                {% if show_cards %}<td>{{ r.yellow }}</td><td>{{ r.red }}</td>{% endif %}</tr>
+            {% endfor %}
+            <tr class="tot"><td>Total</td><td>{{ s.total.games }}</td><td>{{ s.total.mins }}</td>
+                {% if show_events %}<td>{{ s.total.goals }}</td><td>{{ s.total.assists }}</td>{% endif %}<td>{{ s.total.starts }}</td>
+                {% if show_cards %}<td>{{ s.total.yellow }}</td><td>{{ s.total.red }}</td>{% endif %}</tr>
+            </table>
+        </section>
+        {% endfor %}
+
+        {% if national %}
+        <h2>National team call-ups</h2>
+        <div class="tiles">
+        {% for n in national %}
+            <div class="tile"><h3>{{ n.team_name }}</h3>
+            <span class="n">{{ n.matches_played }}</span> games, {{ n.minutes_played }} min
+            {% if n.goals_scored or n.assists %}<p>{{ n.goals_scored }} goals, {{ n.assists }} assists</p>{% endif %}
+            {% if n.notes %}<p>{{ n.notes }}</p>{% endif %}</div>
+        {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if gallery.national %}
+        <div class="nat">
+        {% for p in gallery.national|slice:":2" %}
+            <div><img src="{{ p.image.url }}" alt=""><div class="cap">{{ p.display_caption }}</div></div>
+        {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if strengths %}
+        <h2>Key strengths</h2>
+        <ul class="st">{% for s in strengths %}<li>{{ s.text }}</li>{% endfor %}</ul>
+        {% endif %}
+        </main>
+        </div>
+    </body>
+
+</html>

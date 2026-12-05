@@ -68,8 +68,8 @@ class MatchAdmin(admin.ModelAdmin):
     list_display = (
         "home_team", "away_team", "date",
         "competition_logo", "competition_season", "venue",
-        "get_region", "age_group",
-    )
+        "get_region", "age_group", "full_match_video_url")
+    
 
     list_filter = (
         "competition__type", "season", "age_group", "group",
@@ -100,3 +100,9 @@ class MatchAdmin(admin.ModelAdmin):
             return format_html('<img src="{}" width="30" />', obj.competition.logo.url)
         return "-"
     competition_logo.short_description = "Logo"
+
+
+
+
+
+    

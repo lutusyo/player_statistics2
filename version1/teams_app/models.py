@@ -93,9 +93,6 @@ class TeamSquadPhoto(models.Model):
         return f"{self.team} - {self.photo_date}"
 
 
-
-
-
 class StaffMember(models.Model):
     ROLE_CHOICES = [
         ('HEAD_COACH', 'Head Coach'),
