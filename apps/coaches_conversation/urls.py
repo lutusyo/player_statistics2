@@ -1,0 +1,18 @@
+
+from django.urls import path
+from . import views
+
+app_name = "coaches_conversation"
+
+urlpatterns = [
+    path("",views.dashboard, name="dashboard",),
+    path("team/<int:team_id>/", views.team_players, name="team_players",),
+    path("team/<int:team_id>/player/<int:player_id>/new/", views.create_conversation, name="create_conversation",),
+    path("conversation/<int:conversation_id>/", views.conversation_detail, name="conversation_detail",),
+    path("conversation/<int:conversation_id>/add-point/", views.add_conversation_point, name="add_conversation_point",),
+    path("player/<int:player_id>/", views.player_profile, name="player_profile",),
+    path("player/<int:player_id>/compare/", views.compare_conversations, name="compare_conversations",),
+    path("methodology-dashboard/", views.methodology_dashboard, name="methodology_dashboard",),
+    path("player/<int:player_id>/development-report/", views.player_development_report, name="player_development_report",),
+    path("player/<int:player_id>/development-report/pdf/", views.player_development_report_pdf, name="player_development_report_pdf",),
+]

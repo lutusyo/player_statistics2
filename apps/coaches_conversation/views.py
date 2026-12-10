@@ -1,0 +1,901 @@
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.dateparse import parse_date
+
+from version1.players_app.models import Player
+from version1.teams_app.models import Team
+
+from .forms import PlayerConversationForm, ConversationPointForm, ConversationPointVideoFormSet
+from .models import PlayerConversation, ConversationPoint
+
+from django.http import HttpResponse
+
+from html import escape as html_escape
+from xml.sax.saxutils import escape as xml_escape
+
+from django.http import HttpResponse
+from django.utils.text import slugify
+
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
+    KeepTogether,
+)
+
+
+def our_teams():
+    return (Team.objects.filter(team_type="OUR_TEAM")
+            .select_related("age_group").order_by("age_group__name", "name"))
+
+
+def percentage(part, total):
+    return round(part / total * 100, 1) if total else 0
+
+
+@login_required
+def dashboard(request):
+    recent = (PlayerConversation.objects.select_related("player", "team", "coach")
+              .order_by("-conversation_date", "-created_at")[:10])
+    return render(request, "coaches_conversation/dashboard.html",
+                  {"teams": our_teams(), "recent_conversations": recent})
+
+
+@login_required
+def team_players(request, team_id):
+    team = get_object_or_404(Team, pk=team_id, team_type="OUR_TEAM")
+    players = (Player.objects.filter(team=team, is_active=True)
+               .order_by("name", "second_name", "surname"))
+    return render(request, "coaches_conversation/team_players.html",
+                  {"team": team, "players": players})
+
+
+@login_required
+def create_conversation(request, team_id, player_id):
+    team = get_object_or_404(Team, pk=team_id, team_type="OUR_TEAM")
+    player = get_object_or_404(Player, pk=player_id, team=team, is_active=True)
+
+    if request.method == "POST":
+        form = PlayerConversationForm(request.POST)
+        if form.is_valid():
+            conversation = form.save(commit=False)
+            conversation.team, conversation.player = team, player
+            conversation.coach = request.user
+            conversation.save()
+            messages.success(request, "Conversation created successfully.")
+            return redirect("coaches_conversation:conversation_detail",
+                            conversation_id=conversation.pk)
+    else:
+        form = PlayerConversationForm()
+
+    return render(request, "coaches_conversation/create_conversation.html",
+                  {"form": form, "team": team, "player": player})
+
+
+@login_required
+def conversation_detail(request, conversation_id):
+    conversation = get_object_or_404(
+        PlayerConversation.objects.select_related("player", "team", "coach")
+        .prefetch_related("points__videos"),
+        pk=conversation_id,
+    )
+    return render(request, "coaches_conversation/conversation_detail.html",
+                  {"conversation": conversation})
+
+
+@login_required
+def add_conversation_point(request, conversation_id):
+    conversation = get_object_or_404(PlayerConversation, pk=conversation_id)
+    instance = ConversationPoint(conversation=conversation)
+    data = request.POST if request.method == "POST" else None
+    point_form = ConversationPointForm(data, instance=instance, conversation=conversation)
+    video_formset = ConversationPointVideoFormSet(data, instance=instance, prefix="videos")
+
+    if request.method == "POST":
+        point_valid, videos_valid = point_form.is_valid(), video_formset.is_valid()
+        if point_valid and videos_valid:
+            point = point_form.save(commit=False)
+            point.conversation = conversation
+            point.save()
+            video_formset.instance = point
+            video_formset.save()
+            messages.success(request, "Conversation point and video evidence saved successfully.")
+            return redirect("coaches_conversation:conversation_detail",
+                            conversation_id=conversation.pk)
+        print("POINT FORM ERRORS:", point_form.errors)
+        print("VIDEO FORMSET ERRORS:", video_formset.errors)
+        print("VIDEO FORMSET NON-FORM ERRORS:", video_formset.non_form_errors())
+
+    return render(request, "coaches_conversation/add_conversation_point.html", {
+        "conversation": conversation,
+        "point_form": point_form,
+        "video_formset": video_formset,
+    })
+
+
+@login_required
+def player_profile(request, player_id):
+    player = get_object_or_404(Player.objects.select_related("team"), pk=player_id)
+    conversations = (PlayerConversation.objects.filter(player=player)
+                     .select_related("team", "coach")
+                     .prefetch_related("points__videos", "points__previous_point")
+                     .order_by("-conversation_date", "-created_at"))
+    points = ConversationPoint.objects.filter(conversation__player=player)
+    Type, Progress = ConversationPoint.PointType, ConversationPoint.ProgressStatus
+
+    return render(request, "coaches_conversation/player_profile.html", {
+        "player": player,
+        "conversations": conversations,
+        "total_conversations": conversations.count(),
+        "total_strengths": points.filter(point_type=Type.STRENGTH).count(),
+        "total_development_areas": points.filter(point_type=Type.DEVELOPMENT).count(),
+        "improved_points": points.filter(progress_status=Progress.IMPROVED).count(),
+        "declined_points": points.filter(progress_status=Progress.DECLINED).count(),
+    })
+
+
+@login_required
+def compare_conversations(request, player_id):
+    player = get_object_or_404(Player, pk=player_id)
+    conversations = (PlayerConversation.objects.filter(player=player)
+                     .order_by("-conversation_date", "-created_at"))
+    older_id, newer_id = request.GET.get("older"), request.GET.get("newer")
+    older = newer = None
+    linked_points, new_points, unreviewed_points = [], [], []
+
+    if older_id and newer_id:
+        older = get_object_or_404(conversations.prefetch_related("points"), pk=older_id)
+        newer = get_object_or_404(
+            conversations.prefetch_related("points__previous_point"), pk=newer_id)
+
+        error = None
+        if older.pk == newer.pk:
+            error = "Please select two different conversations."
+        elif newer.conversation_date < older.conversation_date:
+            error = "The newer conversation must be later than the older conversation."
+        if error:
+            messages.error(request, error)
+            return redirect("coaches_conversation:compare_conversations", player_id=player.pk)
+
+        older_points = list(older.points.all())
+        older_ids = {point.pk for point in older_points}
+        followed_up_ids = set()
+
+        for current in newer.points.all():
+            previous = current.previous_point
+            if previous and previous.pk in older_ids:
+                linked_points.append({"previous": previous, "current": current})
+                followed_up_ids.add(previous.pk)
+            else:
+                new_points.append(current)
+
+        unreviewed_points = [p for p in older_points if p.pk not in followed_up_ids]
+
+    return render(request, "coaches_conversation/compare_conversations.html", {
+        "player": player,
+        "conversations": conversations,
+        "older_conversation": older,
+        "newer_conversation": newer,
+        "linked_points": linked_points,
+        "new_points": new_points,
+        "unreviewed_points": unreviewed_points,
+        "has_comparison": bool(older and newer),
+    })
+
+
+@login_required
+def methodology_dashboard(request):
+    # 1. Filter options
+    teams = our_teams()
+    seasons = (PlayerConversation.objects.values_list("season", flat=True)
+               .distinct().order_by("-season"))
+    selected_season = request.GET.get("season", "")
+    selected_team = request.GET.get("team", "")
+    date_from = request.GET.get("date_from", "")
+    date_to = request.GET.get("date_to", "")
+
+    # 2. Filter conversations
+    conversations = PlayerConversation.objects.filter(
+        team__team_type="OUR_TEAM", status=PlayerConversation.Status.COMPLETED,
+    ).select_related("player", "team", "team__age_group", "coach")
+
+    if selected_season:
+        conversations = conversations.filter(season=selected_season)
+
+    selected_team_id = None
+    if selected_team:
+        try:
+            selected_team_id = int(selected_team)
+            conversations = conversations.filter(team_id=selected_team_id)
+        except (ValueError, TypeError):
+            selected_team = ""
+
+    start = parse_date(date_from) if date_from else None
+    end = parse_date(date_to) if date_to else None
+    if start:
+        conversations = conversations.filter(conversation_date__gte=start)
+    if end:
+        conversations = conversations.filter(conversation_date__lte=end)
+
+    # 3. Active players and completion
+    active_players = Player.objects.filter(team__team_type="OUR_TEAM", is_active=True)
+    if selected_team_id:
+        active_players = active_players.filter(team_id=selected_team_id)
+
+    total_players = active_players.count()
+    completed = len(set(conversations.values_list("player_id", flat=True).distinct()))
+
+    # 4. Point statistics
+    Type, Progress = ConversationPoint.PointType, ConversationPoint.ProgressStatus
+    points = ConversationPoint.objects.filter(conversation__in=conversations)
+    development = points.filter(point_type=Type.DEVELOPMENT)
+    development_points = development
+
+    def count_status(*statuses):
+        return development.filter(progress_status__in=statuses).count()
+
+    # 5. Team overview
+    team_overview = []
+    for team in teams:
+        team_conversations = conversations.filter(team=team)
+        total = Player.objects.filter(team=team, is_active=True).count()
+        done = len(set(team_conversations.values_list("player_id", flat=True).distinct()))
+        team_overview.append({
+            "team": team,
+            "total_players": total,
+            "completed_players": done,
+            "pending_players": max(total - done, 0),
+            "completion_rate": percentage(done, total),
+            "total_conversations": team_conversations.count(),
+        })
+
+
+    # -------------------------------------------------
+    # 7. INDIVIDUAL PLAYER DEVELOPMENT ANALYSIS
+    # -------------------------------------------------
+
+    development_records = (
+        development
+        .select_related(
+            "conversation__player",
+            "conversation__team",
+        )
+        .prefetch_related("videos")
+        .order_by(
+            "-conversation__conversation_date",
+            "-created_at",
+        )
+    )
+
+    player_development = {}
+
+    for point in development_records:
+
+        player = point.conversation.player
+        player_id = player.pk
+
+        if player_id not in player_development:
+
+            player_development[player_id] = {
+                "player": player,
+                "team": point.conversation.team,
+                "improved": 0,
+                "ongoing": 0,
+                "no_change": 0,
+                "declined": 0,
+                "not_reviewed": 0,
+                "evidence": [],
+                "points": [],
+            }
+
+        record = player_development[player_id]
+
+        # Count each development status.
+        if point.progress_status in [
+            ConversationPoint.ProgressStatus.IMPROVED,
+            ConversationPoint.ProgressStatus.ACHIEVED,
+        ]:
+            record["improved"] += 1
+
+        elif point.progress_status == ConversationPoint.ProgressStatus.ONGOING:
+            record["ongoing"] += 1
+
+        elif point.progress_status == ConversationPoint.ProgressStatus.NO_CHANGE:
+            record["no_change"] += 1
+
+        elif point.progress_status == ConversationPoint.ProgressStatus.DECLINED:
+            record["declined"] += 1
+
+        elif point.progress_status == ConversationPoint.ProgressStatus.NOT_REVIEWED:
+            record["not_reviewed"] += 1
+
+        record["points"].append({
+            "title": point.title,
+            "category": point.get_category_display(),
+            "status": point.get_progress_status_display(),
+            "conversation_date": point.conversation.conversation_date,
+        })
+
+        # Collect YouTube evidence attached to this point.
+        for video in point.videos.all():
+
+            record["evidence"].append({
+                "title": video.title,
+                "point_title": point.title,
+                "url": video.youtube_url,
+            })
+
+    player_development_list = list(player_development.values())
+
+    # Most improved players first.
+    most_improved_players = sorted(
+        player_development_list,
+        key=lambda item: (
+            item["improved"],
+            -item["declined"],
+        ),
+        reverse=True,
+    )
+
+    most_improved_players = [
+        item for item in most_improved_players
+        if item["improved"] > 0
+    ][:10]
+
+    # Players with ongoing or unchanged development areas.
+    continuing_players = sorted(
+        player_development_list,
+        key=lambda item: (
+            item["ongoing"] + item["no_change"],
+            item["declined"],
+        ),
+        reverse=True,
+    )
+
+    continuing_players = [
+        item for item in continuing_players
+        if item["ongoing"] + item["no_change"] > 0
+    ][:10]
+
+    # Players with declining development areas.
+    declining_players = sorted(
+        player_development_list,
+        key=lambda item: (
+            item["declined"],
+            -item["improved"],
+        ),
+        reverse=True,
+    )
+
+    declining_players = [
+        item for item in declining_players
+        if item["declined"] > 0
+    ][:10]
+
+
+    # -------------------------------------------------
+    # 8. LONGITUDINAL DEVELOPMENT ANALYSIS
+    # -------------------------------------------------
+
+    linked_development_points = (
+        development_points
+        .filter(
+            previous_point__isnull=False,
+            previous_point__conversation__in=conversations,
+            previous_point__point_type=ConversationPoint.PointType.DEVELOPMENT,
+        )
+        .select_related(
+            "conversation__player",
+            "conversation__team",
+            "previous_point__conversation",
+        )
+        .order_by(
+            "-conversation__conversation_date",
+            "-created_at",
+        )
+    )
+
+    player_trends = {}
+
+    for point in linked_development_points:
+
+        player = point.conversation.player
+        player_id = player.pk
+
+        if player_id not in player_trends:
+            player_trends[player_id] = {
+                "player": player,
+                "team": point.conversation.team,
+                "improved": 0,
+                "ongoing": 0,
+                "no_change": 0,
+                "declined": 0,
+                "not_reviewed": 0,
+                "comparisons": [],
+            }
+
+        trend = player_trends[player_id]
+
+        if point.progress_status in [
+            ConversationPoint.ProgressStatus.IMPROVED,
+            ConversationPoint.ProgressStatus.ACHIEVED,
+        ]:
+            trend["improved"] += 1
+
+        elif point.progress_status == ConversationPoint.ProgressStatus.ONGOING:
+            trend["ongoing"] += 1
+
+        elif point.progress_status == ConversationPoint.ProgressStatus.NO_CHANGE:
+            trend["no_change"] += 1
+
+        elif point.progress_status == ConversationPoint.ProgressStatus.DECLINED:
+            trend["declined"] += 1
+
+        elif point.progress_status == ConversationPoint.ProgressStatus.NOT_REVIEWED:
+            trend["not_reviewed"] += 1
+
+        trend["comparisons"].append({
+            "previous_title": point.previous_point.title,
+            "current_title": point.title,
+            "previous_date": point.previous_point.conversation.conversation_date,
+            "current_date": point.conversation.conversation_date,
+            "status": point.get_progress_status_display(),
+            "category": point.get_category_display(),
+        })
+
+    player_trends_list = list(player_trends.values())
+
+    # Rank players by the number of linked observations in each trend.
+    most_consistently_improving = sorted(
+        [
+            item for item in player_trends_list
+            if item["improved"] > 0
+        ],
+        key=lambda item: (
+            item["improved"],
+            -item["declined"],
+        ),
+        reverse=True,
+    )[:10]
+
+    most_declining_trends = sorted(
+        [
+            item for item in player_trends_list
+            if item["declined"] > 0
+        ],
+        key=lambda item: (
+            item["declined"],
+            -item["improved"],
+        ),
+        reverse=True,
+    )[:10]
+
+    total_tracked_comparisons = linked_development_points.count()
+
+    total_improved_comparisons = linked_development_points.filter(
+        progress_status__in=[
+            ConversationPoint.ProgressStatus.IMPROVED,
+            ConversationPoint.ProgressStatus.ACHIEVED,
+        ]
+    ).count()
+
+    total_unchanged_comparisons = linked_development_points.filter(
+        progress_status=ConversationPoint.ProgressStatus.NO_CHANGE
+    ).count()
+
+    total_declined_comparisons = linked_development_points.filter(
+        progress_status=ConversationPoint.ProgressStatus.DECLINED
+    ).count()
+
+
+    return render(request, "coaches_conversation/methodology_dashboard.html", {
+        "teams": teams,
+        "seasons": seasons,
+        "selected_season": selected_season,
+        "selected_team": selected_team,
+        "date_from": date_from,
+        "date_to": date_to,
+        "total_players": total_players,
+        "total_conversations": conversations.count(),
+        "players_with_completed": completed,
+        "players_without_completed": max(total_players - completed, 0),
+        "completion_rate": percentage(completed, total_players),
+        "total_strengths": points.filter(point_type=Type.STRENGTH).count(),
+        "total_development_areas": development.count(),
+        "improved_areas": count_status(Progress.IMPROVED, Progress.ACHIEVED),
+        "ongoing_areas": count_status(Progress.ONGOING),
+        "no_change_areas": count_status(Progress.NO_CHANGE),
+        "declined_areas": count_status(Progress.DECLINED),
+        "not_reviewed_areas": count_status(Progress.NOT_REVIEWED),
+        "team_overview": team_overview,
+
+        "most_improved_players": most_improved_players,
+        "continuing_players": continuing_players,
+        "declining_players": declining_players,
+        "player_development_list": player_development_list,
+
+
+        "player_trends_list": player_trends_list,
+        "most_consistently_improving": most_consistently_improving,
+        "most_declining_trends": most_declining_trends,
+        "total_tracked_comparisons": total_tracked_comparisons,
+        "total_improved_comparisons": total_improved_comparisons,
+        "total_unchanged_comparisons": total_unchanged_comparisons,
+        "total_declined_comparisons": total_declined_comparisons,
+    })
+
+
+
+@login_required
+def player_development_report(request, player_id):
+    
+
+    player = get_object_or_404(
+        Player.objects.select_related("team"),
+        pk=player_id,
+    )
+
+    # Available seasons for this player.
+    seasons = (
+        PlayerConversation.objects
+        .filter(player=player)
+        .values_list("season", flat=True)
+        .distinct()
+        .order_by("-season")
+    )
+
+    selected_season = request.GET.get("season", "")
+
+    conversations = (
+        PlayerConversation.objects
+        .filter(player=player)
+        .select_related(
+            "team",
+            "coach",
+        )
+        .prefetch_related(
+            "points__videos",
+            "points__previous_point__conversation",
+        )
+        .order_by(
+            "conversation_date",
+            "created_at",
+        )
+    )
+
+    if selected_season:
+        conversations = conversations.filter(
+            season=selected_season
+        )
+
+    # Collect conversation and development statistics.
+    conversation_list = list(conversations)
+
+    all_points = ConversationPoint.objects.filter(
+        conversation__in=conversations,
+    )
+
+    development_points = all_points.filter(
+        point_type=ConversationPoint.PointType.DEVELOPMENT
+    )
+
+    report_context = {
+        "player": player,
+        "seasons": seasons,
+        "selected_season": selected_season,
+        "conversations": conversation_list,
+
+        "total_conversations": len(conversation_list),
+
+        "total_strengths": all_points.filter(
+            point_type=ConversationPoint.PointType.STRENGTH
+        ).count(),
+
+        "total_development_areas": development_points.count(),
+
+        "improved_areas": development_points.filter(
+            progress_status__in=[
+                ConversationPoint.ProgressStatus.IMPROVED,
+                ConversationPoint.ProgressStatus.ACHIEVED,
+            ]
+        ).count(),
+
+        "ongoing_areas": development_points.filter(
+            progress_status=ConversationPoint.ProgressStatus.ONGOING
+        ).count(),
+
+        "no_change_areas": development_points.filter(
+            progress_status=ConversationPoint.ProgressStatus.NO_CHANGE
+        ).count(),
+
+        "declined_areas": development_points.filter(
+            progress_status=ConversationPoint.ProgressStatus.DECLINED
+        ).count(),
+
+        "not_reviewed_areas": development_points.filter(
+            progress_status=ConversationPoint.ProgressStatus.NOT_REVIEWED
+        ).count(),
+    }
+
+    return render(
+        request,
+        "coaches_conversation/player_development_report.html",
+        report_context,
+    )
+
+
+
+
+@login_required
+def player_development_report_pdf(request, player_id):
+    player = get_object_or_404(
+        Player.objects.select_related("team"),
+        pk=player_id,
+    )
+
+    selected_season = request.GET.get("season", "").strip()
+
+    conversations = (
+        PlayerConversation.objects
+        .filter(player=player)
+        .select_related("team", "coach")
+        .prefetch_related(
+            "points__videos",
+            "points__previous_point__conversation",
+        )
+        .order_by("conversation_date", "created_at")
+    )
+
+    if selected_season:
+        conversations = conversations.filter(season=selected_season)
+
+    conversation_list = list(conversations)
+
+    all_points = ConversationPoint.objects.filter(
+        conversation__in=conversations
+    )
+
+    strengths_count = all_points.filter(
+        point_type=ConversationPoint.PointType.STRENGTH
+    ).count()
+
+    development_points = all_points.filter(
+        point_type=ConversationPoint.PointType.DEVELOPMENT
+    )
+
+    development_count = development_points.count()
+
+    improved_count = development_points.filter(
+        progress_status__in=[
+            ConversationPoint.ProgressStatus.IMPROVED,
+            ConversationPoint.ProgressStatus.ACHIEVED,
+        ]
+    ).count()
+
+    # Prepare the PDF response.
+    filename = slugify(str(player)) or f"player-{player_id}"
+
+    response = HttpResponse(content_type="application/pdf")
+    response["Content-Disposition"] = (
+        f'attachment; filename="{filename}-development-report.pdf"'
+    )
+
+    document = SimpleDocTemplate(
+        response,
+        pagesize=A4,
+        rightMargin=18 * mm,
+        leftMargin=18 * mm,
+        topMargin=18 * mm,
+        bottomMargin=18 * mm,
+        title=f"{player} - Player Development Report",
+    )
+
+    styles = getSampleStyleSheet()
+
+    styles.add(ParagraphStyle(
+        name="ReportTitle",
+        parent=styles["Title"],
+        fontSize=18,
+        leading=22,
+        alignment=TA_CENTER,
+        spaceAfter=8,
+    ))
+
+    styles.add(ParagraphStyle(
+        name="ConversationHeading",
+        parent=styles["Heading2"],
+        fontSize=13,
+        leading=16,
+        spaceBefore=12,
+        spaceAfter=5,
+    ))
+
+    styles.add(ParagraphStyle(
+        name="PointHeading",
+        parent=styles["Heading3"],
+        fontSize=10,
+        leading=13,
+        spaceBefore=7,
+        spaceAfter=3,
+    ))
+
+    styles.add(ParagraphStyle(
+        name="SmallText",
+        parent=styles["BodyText"],
+        fontSize=8,
+        leading=11,
+        spaceAfter=3,
+    ))
+
+    story = []
+
+    def safe_text(value):
+        return xml_escape(str(value or "—"))
+
+    def add_paragraph(label, value):
+        story.append(Paragraph(
+            f"<b>{safe_text(label)}:</b> {safe_text(value)}",
+            styles["SmallText"],
+        ))
+
+    # Report heading.
+    story.append(Paragraph(
+        "PLAYER DEVELOPMENT REPORT",
+        styles["ReportTitle"],
+    ))
+
+    story.append(Paragraph(
+        f"<b>Player:</b> {safe_text(player)}",
+        styles["Normal"],
+    ))
+
+    story.append(Paragraph(
+        f"<b>Current Team:</b> {safe_text(player.team)}",
+        styles["Normal"],
+    ))
+
+    story.append(Paragraph(
+        f"<b>Report Season:</b> {safe_text(selected_season or 'All Seasons')}",
+        styles["Normal"],
+    ))
+
+    story.append(Spacer(1, 8 * mm))
+
+    # Summary table.
+    summary_data = [
+        [
+            Paragraph("<b>Conversations</b>", styles["SmallText"]),
+            Paragraph("<b>Strengths</b>", styles["SmallText"]),
+            Paragraph("<b>Development Areas</b>", styles["SmallText"]),
+            Paragraph("<b>Improved / Achieved</b>", styles["SmallText"]),
+        ],
+        [
+            str(len(conversation_list)),
+            str(strengths_count),
+            str(development_count),
+            str(improved_count),
+        ],
+    ]
+
+    summary_table = Table(
+        summary_data,
+        colWidths=[40 * mm, 35 * mm, 50 * mm, 45 * mm],
+    )
+
+    summary_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E8EEF5")),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+    ]))
+
+    story.append(summary_table)
+    story.append(Spacer(1, 8 * mm))
+
+    story.append(Paragraph(
+        "CONVERSATION HISTORY",
+        styles["Heading1"],
+    ))
+
+    if not conversation_list:
+        story.append(Paragraph(
+            "No conversations have been recorded for this player.",
+            styles["BodyText"],
+        ))
+
+    for conversation in conversation_list:
+        story.append(Paragraph(
+            f"{safe_text(conversation.conversation_date)}"
+            f" — {safe_text(conversation.cycle_name or 'Player Conversation')}",
+            styles["ConversationHeading"],
+        ))
+
+        add_paragraph("Season", conversation.season)
+        add_paragraph("Team at time of conversation", conversation.team)
+        add_paragraph("Coach", conversation.coach)
+        add_paragraph("Status", conversation.get_status_display())
+
+        if conversation.summary:
+            add_paragraph("Summary", conversation.summary)
+
+        points = list(conversation.points.all())
+
+        if not points:
+            story.append(Paragraph(
+                "No points were recorded in this conversation.",
+                styles["SmallText"],
+            ))
+
+        for point in points:
+            story.append(Paragraph(
+                f"{safe_text(point.get_point_type_display())}: "
+                f"{safe_text(point.title)}",
+                styles["PointHeading"],
+            ))
+
+            add_paragraph("Category", point.get_category_display())
+            add_paragraph("Description", point.description)
+
+            if point.action_plan:
+                add_paragraph("Action Plan", point.action_plan)
+
+            if point.target_date:
+                add_paragraph("Target Date", point.target_date)
+
+            add_paragraph(
+                "Progress",
+                point.get_progress_status_display(),
+            )
+
+            if point.previous_point:
+                previous = point.previous_point
+                add_paragraph(
+                    "Previous Point",
+                    f"{previous.title} "
+                    f"({previous.conversation.conversation_date})",
+                )
+
+            if point.coach_notes:
+                add_paragraph("Coach Notes", point.coach_notes)
+
+            videos = list(point.videos.all())
+
+            if videos:
+                story.append(Paragraph(
+                    "<b>Video Evidence:</b>",
+                    styles["SmallText"],
+                ))
+
+                for video in videos:
+                    safe_url = html_escape(
+                        video.youtube_url,
+                        quote=True,
+                    )
+                    safe_title = safe_text(video.title)
+
+                    story.append(Paragraph(
+                        f'• <link href="{safe_url}" color="blue">'
+                        f'{safe_title}</link>',
+                        styles["SmallText"],
+                    ))
+
+                    if video.description:
+                        add_paragraph("Video Description", video.description)
+
+            story.append(Spacer(1, 3 * mm))
+
+        story.append(Spacer(1, 4 * mm))
+
+    document.build(story)
+
+    return response

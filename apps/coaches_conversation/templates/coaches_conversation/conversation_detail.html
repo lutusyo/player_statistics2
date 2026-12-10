@@ -1,0 +1,92 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Conversation Details</title>
+</head>
+<body>
+
+<h1>Player Conversation</h1>
+
+<h2>
+    {{ conversation.player.name }}
+    {{ conversation.player.second_name }}
+    {{ conversation.player.surname }}
+</h2>
+
+<p>Team: {{ conversation.team.name }}</p>
+<p>Season: {{ conversation.season }}</p>
+<p>Conversation: {{ conversation.cycle_name }}</p>
+<p>Date: {{ conversation.conversation_date }}</p>
+<p>Coach: {{ conversation.coach }}</p>
+
+<h3>Summary</h3>
+
+<p>{{ conversation.summary|linebreaks }}</p>
+
+<hr>
+
+<h2>Strengths and Development Areas</h2>
+
+<p>
+    <a href="{% url 'coaches_conversation:add_conversation_point' conversation.id %}">
+        + Add Strength / Development Point
+    </a>
+</p>
+
+{% for point in conversation.points.all %}
+
+    <h3>
+        {{ point.get_point_type_display }}:
+        {{ point.title }}
+    </h3>
+
+    <p>Category: {{ point.get_category_display }}</p>
+
+    <p>{{ point.description|linebreaks }}</p>
+
+    {% if point.action_plan %}
+        <p>
+            <strong>Action Plan:</strong>
+            {{ point.action_plan|linebreaks }}
+        </p>
+    {% endif %}
+
+    {% if point.previous_point %}
+        <p>
+            Previous point: {{ point.previous_point.title }}
+        </p>
+
+        <p>
+            Progress: {{ point.get_progress_status_display }}
+        </p>
+    {% endif %}
+
+    <h4>Video Evidence</h4>
+
+    {% for video in point.videos.all %}
+        <p>
+            <a href="{{ video.youtube_url }}"
+               target="_blank"
+               rel="noopener noreferrer">
+                {{ video.title }}
+            </a>
+
+            {% if video.start_seconds != None %}
+                (Start: {{ video.start_seconds }} seconds)
+            {% endif %}
+        </p>
+    {% empty %}
+        <p>No video evidence attached.</p>
+    {% endfor %}
+
+    <hr>
+
+{% empty %}
+
+    <p>No conversation points added yet.</p>
+
+{% endfor %}
+
+</body>
+</html>

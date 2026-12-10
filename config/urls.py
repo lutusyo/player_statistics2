@@ -43,6 +43,8 @@ urlpatterns = [
     path("individual_training/", include("apps.individual_data.urls")),
     path('psychology/', include('apps.psychology_app.urls')),
 
+    path("coaches-conversations/", include("apps.coaches_conversation.urls"),),
+
 ]
 
 

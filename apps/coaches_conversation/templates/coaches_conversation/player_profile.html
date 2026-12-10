@@ -1,0 +1,148 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Player Conversation Profile</title>
+</head>
+<body>
+
+<h1>Player Development Profile</h1>
+
+<h2>
+    {{ player.name }}
+    {{ player.second_name }}
+    {{ player.surname }}
+</h2>
+
+{% if player.team %}
+    <p>Team: {{ player.team.name }}</p>
+{% endif %}
+
+<hr>
+
+<p>
+    <a href="{% url 'coaches_conversation:compare_conversations' player.id %}">
+        Compare Player Conversations
+    </a>
+</p>
+
+<a href="{% url 'coaches_conversation:player_development_report' player.id %}">
+    View Full Development Report
+</a>
+
+<h2>Conversation Overview</h2>
+
+<p>Total Conversations: {{ total_conversations }}</p>
+<p>Total Strengths Recorded: {{ total_strengths }}</p>
+<p>Total Development Areas: {{ total_development_areas }}</p>
+<p>Points Marked Improved: {{ improved_points }}</p>
+<p>Points Marked Declined: {{ declined_points }}</p>
+
+<hr>
+
+<h2>Conversation History</h2>
+
+{% for conversation in conversations %}
+
+    <section>
+
+        <h3>
+            {{ conversation.cycle_name|default:"Player Conversation" }}
+        </h3>
+
+        <p>Date: {{ conversation.conversation_date }}</p>
+        <p>Season: {{ conversation.season }}</p>
+        <p>Team: {{ conversation.team.name }}</p>
+        <p>Coach: {{ conversation.coach }}</p>
+
+        <h4>Conversation Summary</h4>
+
+        <p>{{ conversation.summary|linebreaks }}</p>
+
+        <a href="{% url 'coaches_conversation:conversation_detail' conversation.id %}">
+            View Full Conversation
+        </a>
+
+        <h4>Strengths and Development Areas</h4>
+
+        {% for point in conversation.points.all %}
+
+            <div>
+
+                <h5>
+                    {{ point.get_point_type_display }}:
+                    {{ point.title }}
+                </h5>
+
+                <p>Category: {{ point.get_category_display }}</p>
+
+                <p>{{ point.description|linebreaks }}</p>
+
+                {% if point.action_plan %}
+                    <p>
+                        <strong>Action Plan:</strong>
+                        {{ point.action_plan|linebreaks }}
+                    </p>
+                {% endif %}
+
+                {% if point.previous_point %}
+                    <p>
+                        Previous observation:
+                        {{ point.previous_point.title }}
+                    </p>
+
+                    <p>
+                        Progress:
+                        {{ point.get_progress_status_display }}
+                    </p>
+                {% else %}
+                    <p>
+                        Progress:
+                        {{ point.get_progress_status_display }}
+                    </p>
+                {% endif %}
+
+                {% if point.videos.all %}
+                    <h6>Video Evidence</h6>
+
+                    {% for video in point.videos.all %}
+                        <p>
+                            <a href="{{ video.youtube_url }}"
+                               target="_blank"
+                               rel="noopener noreferrer">
+                                {{ video.title }}
+                            </a>
+                        </p>
+                    {% endfor %}
+                {% endif %}
+
+            </div>
+
+            <hr>
+
+        {% empty %}
+
+            <p>No points recorded for this conversation.</p>
+
+        {% endfor %}
+
+    </section>
+
+    <hr>
+
+{% empty %}
+
+    <p>No conversations have been recorded for this player yet.</p>
+
+{% endfor %}
+
+<p>
+    {% if player.team %}
+        <a href="{% url 'coaches_conversation:team_players' player.team.id %}">
+            Back to Team Players
+        </a>
+    {% endif %}
+</p>
+
+</body>
+</html>

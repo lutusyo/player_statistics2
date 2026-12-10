@@ -62,6 +62,7 @@ INSTALLED_APPS = [
      'apps.medical_data',
      'apps.individual_data',
      'apps.psychology_app',
+     'apps.coaches_conversation',
 
 
     # version3

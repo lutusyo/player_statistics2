@@ -1,0 +1,72 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Add Conversation Point</title>
+</head>
+<body>
+
+<h1>Add Conversation Point</h1>
+
+<h2>
+    {{ conversation.player.name }}
+    {{ conversation.player.second_name }}
+    {{ conversation.player.surname }}
+</h2>
+
+<p>
+    {{ conversation.team.name }} |
+    {{ conversation.season }} |
+    {{ conversation.conversation_date }}
+</p>
+
+
+
+<form method="post">
+
+    {% csrf_token %}
+
+    <h3>Strength or Development Area</h3>
+
+    {{ point_form.non_field_errors }}
+    {{ point_form.as_p }}
+
+
+    <hr>
+
+    <h3>YouTube Video Evidence</h3>
+
+    {{ video_formset.management_form }}
+
+    {{ video_formset.non_form_errors }}
+
+    {% for video_form in video_formset %}
+
+        <div>
+            {{ video_form.non_field_errors }}
+            {{ video_form.as_p }}
+
+            {% if video_form.DELETE %}
+                {{ video_form.DELETE }}
+                Delete this video
+            {% endif %}
+        </div>
+
+        <hr>
+
+    {% endfor %}
+
+    <button type="submit">
+        Save Conversation Point
+    </button>
+
+</form>
+
+<p>
+    <a href="{% url 'coaches_conversation:conversation_detail' conversation.id %}">
+        Back to Conversation
+    </a>
+</p>
+
+</body>
+</html>

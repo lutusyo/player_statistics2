@@ -1,0 +1,43 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Coaches Conversations</title>
+</head>
+<body>
+
+<h1>Coaches Conversations</h1>
+
+<h2>Select a Team</h2>
+
+{% for team in teams %}
+    <p>
+        <a href="{% url 'coaches_conversation:team_players' team.id %}">
+            {{ team.name }}
+            {% if team.age_group %}
+                - {{ team.age_group }}
+            {% endif %}
+        </a>
+    </p>
+{% empty %}
+    <p>No teams found.</p>
+{% endfor %}
+
+<hr>
+
+<h2>Recent Conversations</h2>
+
+{% for conversation in recent_conversations %}
+    <p>
+        <a href="{% url 'coaches_conversation:conversation_detail' conversation.id %}">
+            {{ conversation.player }}
+            - {{ conversation.team }}
+            - {{ conversation.conversation_date }}
+        </a>
+    </p>
+{% empty %}
+    <p>No conversations recorded yet.</p>
+{% endfor %}
+
+</body>
+</html>

@@ -1,7 +1,7 @@
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
-from weasyprint import HTML
+
 from io import BytesIO
 import base64
 import matplotlib.pyplot as plt
@@ -12,6 +12,9 @@ from version1.lineup_app.models import MatchLineup
 
 
 def gps_pdf_export(request, match_id):
+
+    from weasyprint import HTML
+    
     match = get_object_or_404(Match, id=match_id)
 
     # Only include Session data

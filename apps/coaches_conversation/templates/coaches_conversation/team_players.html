@@ -1,0 +1,48 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Team Players</title>
+</head>
+<body>
+
+<h1>{{ team.name }} - Players</h1>
+
+<p>
+    <a href="{% url 'coaches_conversation:dashboard' %}">
+        Back to Teams
+    </a>
+</p>
+
+<hr>
+
+
+{% for player in players %}
+
+    <div>
+        <strong>
+            {{ player.name }}
+            {{ player.second_name }}
+            {{ player.surname }}
+        </strong>
+
+        <a href="{% url 'coaches_conversation:player_profile' player.id %}">
+            View Profile
+        </a>
+
+        <a href="{% url 'coaches_conversation:create_conversation' team.id player.id %}">
+            Start Conversation
+        </a>
+    </div>
+
+    <hr>
+
+{% empty %}
+
+    <p>No active players found in this team.</p>
+
+{% endfor %}
+
+
+</body>
+</html>

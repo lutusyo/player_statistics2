@@ -1,0 +1,402 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Player Development Report</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            color: #222;
+            margin: 0;
+            padding: 25px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        .section {
+            background: white;
+            padding: 22px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+        }
+
+        .stat {
+            background: #f4f6f9;
+            padding: 16px;
+            border-radius: 6px;
+        }
+
+        .stat h3 {
+            font-size: 13px;
+            color: #666;
+            font-weight: normal;
+        }
+
+        .number {
+            font-size: 27px;
+            font-weight: bold;
+        }
+
+        .conversation {
+            border-left: 4px solid #17365d;
+            padding: 15px 20px;
+            margin: 20px 0;
+            background: #fafafa;
+        }
+
+        .point {
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 14px;
+            margin: 12px 0;
+            background: white;
+        }
+
+        .strength {
+            border-left: 4px solid #26834a;
+        }
+
+        .development {
+            border-left: 4px solid #c58a22;
+        }
+
+        .muted {
+            color: #666;
+            font-size: 13px;
+        }
+
+        .filter {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: end;
+        }
+
+        input, select, button {
+            padding: 9px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        button {
+            background: #17365d;
+            color: white;
+            cursor: pointer;
+        }
+
+        a {
+            color: #174d85;
+        }
+
+        .video {
+            margin: 8px 0;
+        }
+
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+
+            .section {
+                box-shadow: none;
+                break-inside: avoid;
+            }
+
+            .no-print {
+                display: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="section">
+
+        <h1>Player Development Report</h1>
+
+        <h2>
+            {{ player.name }}
+            {{ player.second_name }}
+            {{ player.surname }}
+        </h2>
+
+        <p>
+            Current Team:
+            <strong>{{ player.team.name }}</strong>
+        </p>
+
+        <p class="muted">
+            Historical conversation and development record
+        </p>
+
+    </div>
+
+
+    <!-- FILTER AND ACTIONS -->
+
+    <div class="section no-print">
+
+        <form method="get" class="filter">
+
+            <div>
+                <label for="season">Season</label><br>
+
+                <select name="season" id="season">
+                    <option value="">All Seasons</option>
+
+                    {% for season in seasons %}
+                        <option value="{{ season }}"
+                            {% if selected_season == season %}selected{% endif %}>
+                            {{ season }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <button type="submit">Apply Filter</button>
+
+            <a href="{% url 'coaches_conversation:player_development_report' player.id %}">
+                Reset
+            </a>
+
+        </form>
+
+        <br>
+
+        <button onclick="window.print()">
+            Print / Save as PDF
+        </button>
+        <a href="{% url 'coaches_conversation:player_development_report_pdf' player.id %}?season={{ selected_season|urlencode }}"
+        class="btn btn-primary">
+            Download PDF Report
+        </a>
+
+    </div>
+
+
+    <!-- SUMMARY -->
+
+    <div class="section">
+
+        <h2>Development Summary</h2>
+
+        <div class="stats">
+
+            <div class="stat">
+                <h3>Conversations</h3>
+                <div class="number">{{ total_conversations }}</div>
+            </div>
+
+            <div class="stat">
+                <h3>Strengths</h3>
+                <div class="number">{{ total_strengths }}</div>
+            </div>
+
+            <div class="stat">
+                <h3>Development Areas</h3>
+                <div class="number">{{ total_development_areas }}</div>
+            </div>
+
+            <div class="stat">
+                <h3>Improved / Achieved</h3>
+                <div class="number">{{ improved_areas }}</div>
+            </div>
+
+            <div class="stat">
+                <h3>Ongoing</h3>
+                <div class="number">{{ ongoing_areas }}</div>
+            </div>
+
+            <div class="stat">
+                <h3>No Change</h3>
+                <div class="number">{{ no_change_areas }}</div>
+            </div>
+
+            <div class="stat">
+                <h3>Declined</h3>
+                <div class="number">{{ declined_areas }}</div>
+            </div>
+
+            <div class="stat">
+                <h3>Not Reviewed</h3>
+                <div class="number">{{ not_reviewed_areas }}</div>
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- CONVERSATION HISTORY -->
+
+    <div class="section">
+
+        <h2>Conversation History</h2>
+
+        {% for conversation in conversations %}
+
+            <div class="conversation">
+
+                <h3>
+                    {{ conversation.cycle_name|default:"Player Conversation" }}
+                </h3>
+
+                <p class="muted">
+                    Date: {{ conversation.conversation_date|date:"d M Y" }}
+                    |
+                    Season: {{ conversation.season }}
+                    |
+                    Team: {{ conversation.team.name }}
+                    |
+                    Coach: {{ conversation.coach }}
+                </p>
+
+                <p>
+                    <strong>Status:</strong>
+                    {{ conversation.get_status_display }}
+                </p>
+
+                {% if conversation.summary %}
+                    <p>
+                        <strong>Conversation Summary:</strong><br>
+                        {{ conversation.summary|linebreaksbr }}
+                    </p>
+                {% endif %}
+
+
+                <!-- CONVERSATION POINTS -->
+
+                {% for point in conversation.points.all %}
+
+                    <div class="point
+                        {% if point.point_type == 'STRENGTH' %}
+                            strength
+                        {% else %}
+                            development
+                        {% endif %}
+                    ">
+
+                        <h4>
+                            {{ point.get_point_type_display }}:
+                            {{ point.title }}
+                        </h4>
+
+                        <p class="muted">
+                            Category: {{ point.get_category_display }}
+                        </p>
+
+                        <p>
+                            {{ point.description|linebreaksbr }}
+                        </p>
+
+                        {% if point.action_plan %}
+                            <p>
+                                <strong>Action Plan:</strong><br>
+                                {{ point.action_plan|linebreaksbr }}
+                            </p>
+                        {% endif %}
+
+                        {% if point.target_date %}
+                            <p>
+                                <strong>Target Date:</strong>
+                                {{ point.target_date|date:"d M Y" }}
+                            </p>
+                        {% endif %}
+
+                        {% if point.point_type == 'DEVELOPMENT' %}
+
+                            <p>
+                                <strong>Progress:</strong>
+                                {{ point.get_progress_status_display }}
+                            </p>
+
+                        {% endif %}
+
+                        {% if point.previous_point %}
+
+                            <p>
+                                <strong>Previous Observation:</strong>
+                                {{ point.previous_point.title }}
+                                ({{ point.previous_point.conversation.conversation_date|date:"d M Y" }})
+                            </p>
+
+                        {% endif %}
+
+                        {% if point.coach_notes %}
+                            <p>
+                                <strong>Coach Notes:</strong><br>
+                                {{ point.coach_notes|linebreaksbr }}
+                            </p>
+                        {% endif %}
+
+
+                        <!-- YOUTUBE EVIDENCE -->
+
+                        {% if point.videos.all %}
+
+                            <strong>YouTube Evidence:</strong>
+
+                            {% for video in point.videos.all %}
+
+                                <div class="video">
+
+                                    <a
+                                        href="{{ video.youtube_url }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        {{ video.title }}
+                                    </a>
+
+                                    {% if video.description %}
+                                        <p class="muted">
+                                            {{ video.description }}
+                                        </p>
+                                    {% endif %}
+
+                                </div>
+
+                            {% endfor %}
+
+                        {% endif %}
+
+                    </div>
+
+                {% empty %}
+
+                    <p>No conversation points recorded.</p>
+
+                {% endfor %}
+
+            </div>
+
+        {% empty %}
+
+            <p>No conversations found for this player.</p>
+
+        {% endfor %}
+
+    </div>
+
+</div>
+
+</body>
+</html>

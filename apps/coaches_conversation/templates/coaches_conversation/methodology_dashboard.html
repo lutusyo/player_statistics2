@@ -1,0 +1,710 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Methodology Director Dashboard</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 25px;
+            color: #222;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: auto;
+        }
+
+        h1, h2 {
+            margin-bottom: 15px;
+        }
+
+        .filters, .stat-card, .team-section {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .filters form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: end;
+        }
+
+        .filter-field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        input, select, button {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        button {
+            background: #17365d;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card h3 {
+            color: #666;
+            font-size: 14px;
+            font-weight: normal;
+        }
+
+        .stat-number {
+            font-size: 30px;
+            font-weight: bold;
+            margin: 8px 0;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+
+        th, td {
+            padding: 13px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background: #17365d;
+            color: white;
+        }
+
+        .progress-track {
+            width: 130px;
+            height: 10px;
+            background: #e5e5e5;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #26834a;
+        }
+
+        .section-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+        }
+
+        .secondary {
+            color: #666;
+            font-size: 13px;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Methodology Director Dashboard</h1>
+
+    <p class="secondary">
+        Coaches Conversations and Player Development Overview
+    </p>
+
+    <!-- FILTERS -->
+
+    <div class="filters">
+
+        <h2>Filters</h2>
+
+        <form method="get">
+
+            <div class="filter-field">
+                <label for="season">Season</label>
+
+                <select name="season" id="season">
+                    <option value="">All Seasons</option>
+
+                    {% for season in seasons %}
+                        <option value="{{ season }}"
+                            {% if selected_season == season %}selected{% endif %}>
+                            {{ season }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="filter-field">
+                <label for="team">Team</label>
+
+                <select name="team" id="team">
+                    <option value="">All Teams</option>
+
+                    {% for team in teams %}
+                        <option value="{{ team.id }}"
+                            {% if selected_team == team.id|stringformat:"s" %}selected{% endif %}>
+                            {{ team.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="filter-field">
+                <label for="date_from">From</label>
+                <input
+                    type="date"
+                    name="date_from"
+                    id="date_from"
+                    value="{{ date_from }}"
+                >
+            </div>
+
+            <div class="filter-field">
+                <label for="date_to">To</label>
+                <input
+                    type="date"
+                    name="date_to"
+                    id="date_to"
+                    value="{{ date_to }}"
+                >
+            </div>
+
+            <button type="submit">Apply Filters</button>
+
+            <a href="{% url 'coaches_conversation:methodology_dashboard' %}">
+                Reset
+            </a>
+
+        </form>
+
+    </div>
+
+
+    <!-- PLAYER AND CONVERSATION OVERVIEW -->
+
+    <h2>General Overview</h2>
+
+    <div class="stats-grid">
+
+        <div class="stat-card">
+            <h3>Active Players</h3>
+            <div class="stat-number">{{ total_players }}</div>
+        </div>
+
+        <div class="stat-card">
+            <h3>Completed Conversations</h3>
+            <div class="stat-number">{{ total_conversations }}</div>
+        </div>
+
+        <div class="stat-card">
+            <h3>Players with Completed Conversations</h3>
+            <div class="stat-number">{{ players_with_completed }}</div>
+        </div>
+
+        <div class="stat-card">
+            <h3>Players Without Completed Conversations</h3>
+            <div class="stat-number">{{ players_without_completed }}</div>
+        </div>
+
+        <div class="stat-card">
+            <h3>Completion Rate</h3>
+            <div class="stat-number">{{ completion_rate }}%</div>
+        </div>
+
+    </div>
+
+
+    <!-- DEVELOPMENT OVERVIEW -->
+
+    <h2>Development Overview</h2>
+
+    <div class="stats-grid">
+
+        <div class="stat-card">
+            <h3>Strengths Identified</h3>
+            <div class="stat-number">{{ total_strengths }}</div>
+        </div>
+
+        <div class="stat-card">
+            <h3>Development Areas</h3>
+            <div class="stat-number">{{ total_development_areas }}</div>
+        </div>
+
+        <div class="stat-card">
+            <h3>Improved / Achieved</h3>
+            <div class="stat-number">{{ improved_areas }}</div>
+        </div>
+
+        <div class="stat-card">
+            <h3>Ongoing</h3>
+            <div class="stat-number">{{ ongoing_areas }}</div>
+        </div>
+
+        <div class="stat-card">
+            <h3>No Change</h3>
+            <div class="stat-number">{{ no_change_areas }}</div>
+        </div>
+
+        <div class="stat-card">
+            <h3>Declined</h3>
+            <div class="stat-number">{{ declined_areas }}</div>
+        </div>
+
+        <div class="stat-card">
+            <h3>Not Reviewed</h3>
+            <div class="stat-number">{{ not_reviewed_areas }}</div>
+        </div>
+
+    </div>
+
+
+    <!-- TEAM OVERVIEW -->
+
+    <div class="team-section">
+
+        <h2>Team Conversation Overview</h2>
+
+        <div class="table-wrapper">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Team</th>
+                        <th>Age Group</th>
+                        <th>Active Players</th>
+                        <th>Completed</th>
+                        <th>Pending</th>
+                        <th>Completion Rate</th>
+                        <th>Conversations</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in team_overview %}
+
+                        <tr>
+                            <td>{{ item.team.name }}</td>
+                            <td>{{ item.team.age_group }}</td>
+                            <td>{{ item.total_players }}</td>
+                            <td>{{ item.completed_players }}</td>
+                            <td>{{ item.pending_players }}</td>
+
+                            <td>
+                                {{ item.completion_rate }}%
+
+                                <div class="progress-track">
+                                    <div
+                                        class="progress-fill"
+                                        style="width: {{ item.completion_rate }}%;"
+                                    ></div>
+                                </div>
+                            </td>
+
+                            <td>{{ item.total_conversations }}</td>
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="7">
+                                No teams found.
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+
+
+
+
+
+    <!-- INDIVIDUAL PLAYER DEVELOPMENT ANALYSIS -->
+
+    <div class="team-section">
+
+        <h2>Individual Player Development Analysis</h2>
+
+        <p class="secondary">
+            Rankings are based on development points recorded in completed
+            conversations within the selected filters.
+        </p>
+
+        <!-- MOST IMPROVED PLAYERS -->
+
+        <h3>Most Improved Players</h3>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Player</th>
+                        <th>Team</th>
+                        <th>Improved / Achieved</th>
+                        <th>Declined</th>
+                        <th>Development Points</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for item in most_improved_players %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'coaches_conversation:player_profile' item.player.id %}">
+                                    {{ item.player.name }}
+                                    {{ item.player.second_name }}
+                                    {{ item.player.surname }}
+                                </a>
+                            </td>
+
+                            <td>{{ item.team.name }}</td>
+                            <td>{{ item.improved }}</td>
+                            <td>{{ item.declined }}</td>
+                            <td>
+                                {% for point in item.points %}
+                                    <div>
+                                        {{ point.title }}
+                                        <span class="secondary">
+                                            ({{ point.status }})
+                                        </span>
+                                    </div>
+                                {% endfor %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="5">No improved development areas recorded.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <hr>
+
+        <!-- CONTINUING DEVELOPMENT AREAS -->
+
+        <h3>Continuing Development Areas</h3>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Player</th>
+                        <th>Team</th>
+                        <th>Ongoing</th>
+                        <th>No Change</th>
+                        <th>Development Points</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for item in continuing_players %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'coaches_conversation:player_profile' item.player.id %}">
+                                    {{ item.player.name }}
+                                    {{ item.player.second_name }}
+                                    {{ item.player.surname }}
+                                </a>
+                            </td>
+
+                            <td>{{ item.team.name }}</td>
+                            <td>{{ item.ongoing }}</td>
+                            <td>{{ item.no_change }}</td>
+                            <td>
+                                {% for point in item.points %}
+                                    {% if point.status == "Ongoing" or point.status == "No Change" %}
+                                        <div>
+                                            {{ point.title }}
+                                            <span class="secondary">
+                                                ({{ point.status }})
+                                            </span>
+                                        </div>
+                                    {% endif %}
+                                {% endfor %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="5">No continuing development areas recorded.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <hr>
+
+        <!-- DECLINING PLAYERS -->
+
+        <h3>Players Requiring Attention – Declined Areas</h3>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Player</th>
+                        <th>Team</th>
+                        <th>Declined Areas</th>
+                        <th>Development Points</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for item in declining_players %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'coaches_conversation:player_profile' item.player.id %}">
+                                    {{ item.player.name }}
+                                    {{ item.player.second_name }}
+                                    {{ item.player.surname }}
+                                </a>
+                            </td>
+
+                            <td>{{ item.team.name }}</td>
+                            <td>{{ item.declined }}</td>
+                            <td>
+                                {% for point in item.points %}
+                                    {% if point.status == "Declined" %}
+                                        <div>{{ point.title }}</div>
+                                    {% endif %}
+                                {% endfor %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="4">No declined development areas recorded.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <hr>
+
+        <!-- YOUTUBE EVIDENCE INDEX -->
+
+        <h3>YouTube Evidence Index</h3>
+
+        {% for item in player_development_list %}
+
+            {% if item.evidence %}
+
+                <h4>
+                    {{ item.player.name }}
+                    {{ item.player.second_name }}
+                    {{ item.player.surname }}
+                    – {{ item.team.name }}
+                </h4>
+
+                {% for video in item.evidence %}
+                    <p>
+                        <strong>{{ video.point_title }}</strong>:
+                        <a href="{{ video.url }}" target="_blank" rel="noopener noreferrer">
+                            {{ video.title }}
+                        </a>
+                    </p>
+                {% endfor %}
+
+            {% endif %}
+
+        {% empty %}
+            <p>No development records available.</p>
+        {% endfor %}
+
+    </div>
+
+
+    <!-- LONGITUDINAL DEVELOPMENT ANALYSIS -->
+
+    <div class="team-section">
+
+        <h2>Longitudinal Development Analysis</h2>
+
+        <p class="secondary">
+            This section compares development points linked to earlier
+            observations through the previous_point relationship.
+        </p>
+
+        <div class="stats-grid">
+
+            <div class="stat-card">
+                <h3>Tracked Comparisons</h3>
+                <div class="stat-number">{{ total_tracked_comparisons }}</div>
+            </div>
+
+            <div class="stat-card">
+                <h3>Improved Comparisons</h3>
+                <div class="stat-number">{{ total_improved_comparisons }}</div>
+            </div>
+
+            <div class="stat-card">
+                <h3>No Change</h3>
+                <div class="stat-number">{{ total_unchanged_comparisons }}</div>
+            </div>
+
+            <div class="stat-card">
+                <h3>Declined Comparisons</h3>
+                <div class="stat-number">{{ total_declined_comparisons }}</div>
+            </div>
+
+        </div>
+
+        <h3>Player Development Comparisons</h3>
+
+        <div class="table-wrapper">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Player</th>
+                        <th>Team</th>
+                        <th>Improved</th>
+                        <th>Ongoing</th>
+                        <th>No Change</th>
+                        <th>Declined</th>
+                        <th>Not Reviewed</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in player_trends_list %}
+
+                        <tr>
+                            <td>
+                                <a href="{% url 'coaches_conversation:player_profile' item.player.id %}">
+                                    {{ item.player.name }}
+                                    {{ item.player.second_name }}
+                                    {{ item.player.surname }}
+                                </a>
+                            </td>
+
+                            <td>{{ item.team.name }}</td>
+                            <td>{{ item.improved }}</td>
+                            <td>{{ item.ongoing }}</td>
+                            <td>{{ item.no_change }}</td>
+                            <td>{{ item.declined }}</td>
+                            <td>{{ item.not_reviewed }}</td>
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="7">
+                                No linked development comparisons found
+                                for the selected filters.
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+            </table>
+
+        </div>
+
+        <hr>
+
+        <h3>Development Point History</h3>
+
+        {% for item in player_trends_list %}
+
+            <h4>
+                {{ item.player.name }}
+                {{ item.player.second_name }}
+                {{ item.player.surname }}
+                – {{ item.team.name }}
+            </h4>
+
+            <div class="table-wrapper">
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Previous Observation</th>
+                            <th>Previous Date</th>
+                            <th>Latest Observation</th>
+                            <th>Latest Date</th>
+                            <th>Category</th>
+                            <th>Progress</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for comparison in item.comparisons %}
+
+                            <tr>
+                                <td>{{ comparison.previous_title }}</td>
+                                <td>{{ comparison.previous_date|date:"d M Y" }}</td>
+                                <td>{{ comparison.current_title }}</td>
+                                <td>{{ comparison.current_date|date:"d M Y" }}</td>
+                                <td>{{ comparison.category }}</td>
+                                <td>{{ comparison.status }}</td>
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+                </table>
+
+            </div>
+
+        {% empty %}
+
+            <p>No development history is available yet.</p>
+
+        {% endfor %}
+
+    </div>
+
+
+
+
+
+
+
+</div>
+
+</body>
+</html>

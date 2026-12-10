@@ -1,0 +1,172 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Player Progress Comparison</title>
+</head>
+<body>
+
+<h1>Player Progress Comparison</h1>
+
+<h2>
+    {{ player.name }}
+    {{ player.second_name }}
+    {{ player.surname }}
+</h2>
+
+<p>
+    <a href="{% url 'coaches_conversation:player_profile' player.id %}">
+        Back to Player Profile
+    </a>
+</p>
+
+<hr>
+
+<h2>Select Conversations to Compare</h2>
+
+<form method="get">
+
+    <p>
+        <label>Earlier Conversation</label>
+
+        <select name="older" required>
+            <option value="">Select earlier conversation</option>
+
+            {% for conversation in conversations %}
+                <option
+                    value="{{ conversation.id }}"
+                    {% if older_conversation.id == conversation.id %}selected{% endif %}
+                >
+                    {{ conversation.cycle_name|default:"Conversation" }}
+                    - {{ conversation.conversation_date }}
+                    - {{ conversation.season }}
+                </option>
+            {% endfor %}
+        </select>
+    </p>
+
+    <p>
+        <label>Later Conversation</label>
+
+        <select name="newer" required>
+            <option value="">Select later conversation</option>
+
+            {% for conversation in conversations %}
+                <option
+                    value="{{ conversation.id }}"
+                    {% if newer_conversation.id == conversation.id %}selected{% endif %}
+                >
+                    {{ conversation.cycle_name|default:"Conversation" }}
+                    - {{ conversation.conversation_date }}
+                    - {{ conversation.season }}
+                </option>
+            {% endfor %}
+        </select>
+    </p>
+
+    <button type="submit">Compare Conversations</button>
+
+</form>
+
+{% if has_comparison %}
+
+    <hr>
+
+    <h2>Comparison Overview</h2>
+
+    <p>
+        Earlier:
+        {{ older_conversation.cycle_name }}
+        ({{ older_conversation.conversation_date }})
+    </p>
+
+    <p>
+        Later:
+        {{ newer_conversation.cycle_name }}
+        ({{ newer_conversation.conversation_date }})
+    </p>
+
+    <hr>
+
+    <h2>Follow-up Observations</h2>
+
+    {% for item in linked_points %}
+
+        <h3>{{ item.current.title }}</h3>
+
+        <p>
+            Type: {{ item.current.get_point_type_display }}
+        </p>
+
+        <h4>Earlier Observation</h4>
+
+        <p>{{ item.previous.description|linebreaks }}</p>
+
+        <h4>Current Observation</h4>
+
+        <p>{{ item.current.description|linebreaks }}</p>
+
+        <p>
+            <strong>Progress:</strong>
+            {{ item.current.get_progress_status_display }}
+        </p>
+
+        {% if item.current.action_plan %}
+            <p>
+                <strong>Current Action Plan:</strong>
+                {{ item.current.action_plan|linebreaks }}
+            </p>
+        {% endif %}
+
+        <hr>
+
+    {% empty %}
+
+        <p>No linked observations were found between these conversations.</p>
+
+    {% endfor %}
+
+    <h2>New Observations</h2>
+
+    {% for point in new_points %}
+
+        <h3>{{ point.title }}</h3>
+
+        <p>Type: {{ point.get_point_type_display }}</p>
+        <p>Category: {{ point.get_category_display }}</p>
+        <p>{{ point.description|linebreaks }}</p>
+
+        <hr>
+
+    {% empty %}
+
+        <p>No new observations in the later conversation.</p>
+
+    {% endfor %}
+
+    <h2>Earlier Observations Without a Follow-up</h2>
+
+    <p>
+        These points were not linked to a point in the later conversation.
+        This does not necessarily mean they were resolved.
+    </p>
+
+    {% for point in unreviewed_points %}
+
+        <h3>{{ point.title }}</h3>
+
+        <p>Type: {{ point.get_point_type_display }}</p>
+        <p>{{ point.description|linebreaks }}</p>
+
+        <hr>
+
+    {% empty %}
+
+        <p>All earlier observations have a linked follow-up.</p>
+
+    {% endfor %}
+
+{% endif %}
+
+</body>
+</html>

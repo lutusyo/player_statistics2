@@ -1,0 +1,38 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>New Player Conversation</title>
+</head>
+<body>
+
+<h1>New Player Conversation</h1>
+
+<h2>
+    {{ player.name }}
+    {{ player.second_name }}
+    {{ player.surname }}
+</h2>
+
+<p>Team: {{ team.name }}</p>
+
+<form method="post">
+
+    {% csrf_token %}
+
+    {{ form.as_p }}
+
+    <button type="submit">
+        Create Conversation
+    </button>
+
+</form>
+
+<p>
+    <a href="{% url 'coaches_conversation:team_players' team.id %}">
+        Cancel
+    </a>
+</p>
+
+</body>
+</html>
