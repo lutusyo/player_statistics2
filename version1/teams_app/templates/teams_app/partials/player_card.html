@@ -28,5 +28,8 @@
     <td class="position">{{ player.position }}</td>
     <td class="specific-position">{{ player.specific_position|default:"-" }}</td>
     <td class="jersey-number">{{ player.jersey_number }}</td>
+    <td class="profile-link">
+    <a href="{% url 'players_app:player_profile' player.pk %}">View Profile</a>
+</td>
 
 </tr>
