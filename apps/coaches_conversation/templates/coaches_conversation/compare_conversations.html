@@ -1,10 +1,13 @@
+{% extends "coaches_conversation/base.html" %}
 
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Player Progress Comparison</title>
-</head>
-<body>
+{% block title %}Progress Comparison | Azam FC Academy{% endblock %}
+{% block page_heading %}Player Progress Comparison{% endblock %}
+{% block page_subtitle %}
+Compare previous and current player observations.
+{% endblock %}
+
+{% block content %}
+
 
 <h1>Player Progress Comparison</h1>
 
@@ -168,5 +171,9 @@
 
 {% endif %}
 
-</body>
-</html>
+
+
+
+<!-- Keep your existing comparison form and results here. -->
+
+{% endblock %}

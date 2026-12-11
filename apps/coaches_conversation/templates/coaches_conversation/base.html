@@ -1,0 +1,123 @@
+
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% block title %}Coaches Conversations | Azam FC Academy{% endblock %}</title>
+
+    <link rel="stylesheet"
+          href="{% static 'coaches_conversation/css/conversations.css' %}">
+
+    {% block extra_css %}{% endblock %}
+</head>
+
+<body>
+
+<div class="app-wrapper">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="sidebar-brand">
+            <img src="{% static 'coaches_conversation/images/azamfc-logo.png' %}"
+                 alt="Azam FC Logo">
+
+            <div>
+                <h2>AZAM FC</h2>
+                <span>ACADEMY</span>
+            </div>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
+        <p class="sidebar-label">MAIN MENU</p>
+
+        <nav class="sidebar-nav">
+
+            <a href="{% url 'coaches_conversation:dashboard' %}"
+               class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+                <span class="nav-icon">▦</span>
+                Dashboard
+            </a>
+
+            <a href="{% url 'coaches_conversation:methodology_dashboard' %}"
+               class="{% if request.resolver_match.url_name == 'methodology_dashboard' %}active{% endif %}">
+                <span class="nav-icon">◫</span>
+                Methodology Dashboard
+            </a>
+
+        </nav>
+
+        <div class="sidebar-divider"></div>
+
+        <p class="sidebar-label">INFORMATION</p>
+
+        <div class="sidebar-info">
+            <span class="info-dot"></span>
+            Player Development
+        </div>
+
+        <div class="sidebar-footer">
+            <strong>Azam FC Academy</strong>
+            <span>Coaches Conversations System</span>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN AREA -->
+    <main class="main-area">
+
+        <header class="topbar">
+
+            <div>
+                <h3>{% block page_heading %}Coaches Conversations{% endblock %}</h3>
+                <p>Player Development & Performance Monitoring</p>
+            </div>
+
+            <div class="topbar-user">
+                <div class="user-avatar">
+                    {{ request.user.username|first|upper }}
+                </div>
+
+                <div class="user-details">
+                    <strong>{{ request.user.get_full_name|default:request.user.username }}</strong>
+                    <span>Signed in</span>
+                </div>
+            </div>
+
+        </header>
+
+
+        <div class="content-area">
+
+            {% if messages %}
+                <div class="messages-container">
+                    {% for message in messages %}
+                        <div class="alert alert-{{ message.tags|default:'info' }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% block content %}
+            {% endblock %}
+
+        </div>
+
+        <footer class="main-footer">
+            © {% now "Y" %} Azam FC Academy. All rights reserved.
+        </footer>
+
+    </main>
+
+</div>
+
+{% block extra_js %}{% endblock %}
+
+</body>
+</html>

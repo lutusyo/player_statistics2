@@ -35,6 +35,12 @@ from django.shortcuts import get_object_or_404, redirect
 from django.contrib import messages
 from django.views.decorators.http import require_POST
 
+from django.contrib.staticfiles import finders
+from reportlab.platypus import Image
+from reportlab.lib.utils import ImageReader
+
+from django.contrib.staticfiles import finders
+from reportlab.platypus import Image
 
 def our_teams():
     return (Team.objects.filter(team_type="OUR_TEAM")
@@ -903,6 +909,320 @@ def player_development_report_pdf(request, player_id):
     document.build(story)
 
     return response
+
+
+
+
+
+@login_required
+def team_conversations_report_pdf(request):
+    team_id = request.GET.get("team")
+    date_from = parse_date(request.GET.get("date_from", ""))
+    date_to = parse_date(request.GET.get("date_to", ""))
+
+    if not team_id:
+        messages.error(request, "Please select a team.")
+        return redirect("coaches_conversation:methodology_dashboard")
+
+    team = get_object_or_404(
+        Team.objects.select_related("age_group"),
+        pk=team_id,
+        team_type="OUR_TEAM",
+    )
+
+    if date_from and date_to and date_from > date_to:
+        messages.error(request, "The start date cannot be after the end date.")
+        return redirect("coaches_conversation:methodology_dashboard")
+
+    conversations = (
+        PlayerConversation.objects
+        .filter(team=team)
+        .select_related("player", "coach", "team")
+        .prefetch_related("points__videos", "points__previous_point__conversation")
+        .order_by("player__name", "player__second_name",
+                  "player__surname", "conversation_date")
+    )
+
+    if date_from:
+        conversations = conversations.filter(conversation_date__gte=date_from)
+
+    if date_to:
+        conversations = conversations.filter(conversation_date__lte=date_to)
+
+    conversation_list = list(conversations)
+
+    if not conversation_list:
+        messages.warning(
+            request,
+            "No conversations were found for this team and date range."
+        )
+        return redirect("coaches_conversation:methodology_dashboard")
+
+    response = HttpResponse(content_type="application/pdf")
+    filename = slugify(f"{team.name}-conversations-report") or "team-report"
+    response["Content-Disposition"] = (
+        f'attachment; filename="{filename}.pdf"'
+    )
+
+    document = SimpleDocTemplate(
+        response,
+        pagesize=A4,
+        rightMargin=18 * mm,
+        leftMargin=18 * mm,
+        topMargin=15 * mm,
+        bottomMargin=18 * mm,
+        title=f"{team.name} - Coaches Conversations Report",
+    )
+
+    styles = getSampleStyleSheet()
+
+    styles.add(ParagraphStyle(
+        name="ClubTitle",
+        parent=styles["Title"],
+        fontSize=17,
+        leading=21,
+        alignment=TA_CENTER,
+        textColor=colors.HexColor("#17365D"),
+        spaceAfter=5,
+    ))
+
+    styles.add(ParagraphStyle(
+        name="ReportSubtitle",
+        parent=styles["Normal"],
+        fontSize=10,
+        alignment=TA_CENTER,
+        textColor=colors.HexColor("#555555"),
+        spaceAfter=12,
+    ))
+
+    styles.add(ParagraphStyle(
+        name="PlayerHeading",
+        parent=styles["Heading1"],
+        fontSize=13,
+        leading=16,
+        textColor=colors.HexColor("#17365D"),
+        spaceBefore=14,
+        spaceAfter=6,
+    ))
+
+    styles.add(ParagraphStyle(
+        name="ConversationHeading",
+        parent=styles["Heading2"],
+        fontSize=11,
+        leading=14,
+        textColor=colors.HexColor("#245A8D"),
+        spaceBefore=8,
+        spaceAfter=4,
+    ))
+
+    styles.add(ParagraphStyle(
+        name="PointHeading",
+        parent=styles["Heading3"],
+        fontSize=9,
+        leading=12,
+        spaceBefore=6,
+        spaceAfter=3,
+    ))
+
+    styles.add(ParagraphStyle(
+        name="ReportBody",
+        parent=styles["BodyText"],
+        fontSize=8.5,
+        leading=12,
+        spaceAfter=4,
+    ))
+
+    styles.add(ParagraphStyle(
+        name="ReportSmall",
+        parent=styles["BodyText"],
+        fontSize=7.5,
+        leading=10,
+        textColor=colors.HexColor("#555555"),
+        spaceAfter=3,
+    ))
+
+    story = []
+
+    def safe(value):
+        return xml_escape(str(value or "—"))
+
+    def add_detail(label, value):
+        story.append(Paragraph(
+            f"<b>{safe(label)}:</b> {safe(value)}",
+            styles["ReportBody"],
+        ))
+
+    # Logo
+    logo_path = finders.find(
+        "coaches_conversation/images/azamfc-logo.png"
+    )
+
+    if logo_path:
+        logo = Image(logo_path, width=35 * mm, height=20 * mm)
+        logo.hAlign = "CENTER"
+        story.append(logo)
+        story.append(Spacer(1, 3 * mm))
+
+    # Report heading
+    story.append(Paragraph(
+        "AZAM FC ACADEMY",
+        styles["ClubTitle"],
+    ))
+
+    story.append(Paragraph(
+        "COACHES CONVERSATIONS REPORT",
+        styles["ReportSubtitle"],
+    ))
+
+    story.append(Paragraph(
+        f"<b>Team:</b> {safe(team.name)}",
+        styles["ReportBody"],
+    ))
+
+    if team.age_group:
+        add_detail("Age Group", team.age_group)
+
+    add_detail("Season", ", ".join(sorted({
+        conversation.season for conversation in conversation_list
+    })))
+
+    add_detail(
+        "Reporting Period",
+        f"{date_from or 'All dates'} to {date_to or 'All dates'}",
+    )
+
+    add_detail("Total Conversations", len(conversation_list))
+
+    completed_count = sum(
+        1 for item in conversation_list
+        if item.status == PlayerConversation.Status.COMPLETED
+    )
+
+    draft_count = len(conversation_list) - completed_count
+
+    add_detail("Completed Conversations", completed_count)
+    add_detail("Draft Conversations", draft_count)
+
+    story.append(Spacer(1, 5 * mm))
+    story.append(Paragraph(
+        "PLAYER CONVERSATION RECORDS",
+        styles["Heading1"],
+    ))
+
+    # Group conversations by player
+    players = {}
+
+    for conversation in conversation_list:
+        players.setdefault(conversation.player_id, {
+            "player": conversation.player,
+            "conversations": [],
+        })["conversations"].append(conversation)
+
+    for player_data in players.values():
+        player = player_data["player"]
+
+        story.append(Paragraph(
+            safe(
+                f"{player.name} {player.second_name or ''} "
+                f"{player.surname or ''}"
+            ),
+            styles["PlayerHeading"],
+        ))
+
+        story.append(Paragraph(
+            f"<b>Current Team:</b> {safe(player.team)}",
+            styles["ReportSmall"],
+        ))
+
+        for conversation in player_data["conversations"]:
+            story.append(Paragraph(
+                safe(
+                    f"{conversation.cycle_name or 'Player Conversation'} "
+                    f"- {conversation.conversation_date.strftime('%d %b %Y')}"
+                ),
+                styles["ConversationHeading"],
+            ))
+
+            add_detail("Season", conversation.season)
+            add_detail("Coach", conversation.coach)
+            add_detail("Status", conversation.get_status_display())
+
+            if conversation.summary:
+                add_detail("Summary", conversation.summary)
+
+            points = list(conversation.points.all())
+
+            if not points:
+                story.append(Paragraph(
+                    "No strengths or development areas recorded.",
+                    styles["ReportSmall"],
+                ))
+
+            for point in points:
+                story.append(Paragraph(
+                    safe(
+                        f"{point.get_point_type_display()}: {point.title}"
+                    ),
+                    styles["PointHeading"],
+                ))
+
+                add_detail("Category", point.get_category_display())
+                add_detail("Description", point.description)
+
+                if point.action_plan:
+                    add_detail("Action Plan", point.action_plan)
+
+                if point.target_date:
+                    add_detail("Target Date", point.target_date)
+
+                if point.point_type == ConversationPoint.PointType.DEVELOPMENT:
+                    add_detail(
+                        "Progress",
+                        point.get_progress_status_display(),
+                    )
+
+                if point.previous_point:
+                    previous = point.previous_point
+                    add_detail(
+                        "Previous Observation",
+                        f"{previous.title} "
+                        f"({previous.conversation.conversation_date})",
+                    )
+
+                if point.coach_notes:
+                    add_detail("Coach Notes", point.coach_notes)
+
+                videos = list(point.videos.all())
+
+                if videos:
+                    story.append(Paragraph(
+                        "<b>YouTube Evidence:</b>",
+                        styles["ReportSmall"],
+                    ))
+
+                    for video in videos:
+                        safe_url = html_escape(
+                            video.youtube_url,
+                            quote=True,
+                        )
+
+                        story.append(Paragraph(
+                            f'<link href="{safe_url}" color="blue">'
+                            f'{safe(video.title)}</link>',
+                            styles["ReportSmall"],
+                        ))
+
+                story.append(Spacer(1, 2 * mm))
+
+        story.append(Spacer(1, 4 * mm))
+
+    document.build(story)
+
+    return response
+
+
+
+
 
 
 

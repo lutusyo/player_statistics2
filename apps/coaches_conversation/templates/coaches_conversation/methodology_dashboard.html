@@ -1,140 +1,64 @@
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% extends "coaches_conversation/base.html" %}
 
-    <title>Methodology Director Dashboard</title>
+{% block title %} Methodology Director Dashboard | Azam FC Academy {% endblock %}
+{% block page_heading %}Methodology Direstor Dashboard {% endblock %}
 
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f4f6f9;
-            margin: 0;
-            padding: 25px;
-            color: #222;
-        }
+{% block content %}
 
-        .container {
-            max-width: 1400px;
-            margin: auto;
-        }
 
-        h1, h2 {
-            margin-bottom: 15px;
-        }
 
-        .filters, .stat-card, .team-section {
-            background: white;
-            padding: 20px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-        }
-
-        .filters form {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 15px;
-            align-items: end;
-        }
-
-        .filter-field {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        input, select, button {
-            padding: 10px;
-            border: 1px solid #ccc;
-            border-radius: 5px;
-        }
-
-        button {
-            background: #17365d;
-            color: white;
-            border: none;
-            cursor: pointer;
-        }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-            gap: 15px;
-            margin-bottom: 25px;
-        }
-
-        .stat-card h3 {
-            color: #666;
-            font-size: 14px;
-            font-weight: normal;
-        }
-
-        .stat-number {
-            font-size: 30px;
-            font-weight: bold;
-            margin: 8px 0;
-        }
-
-        .table-wrapper {
-            overflow-x: auto;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: white;
-        }
-
-        th, td {
-            padding: 13px;
-            text-align: left;
-            border-bottom: 1px solid #eee;
-        }
-
-        th {
-            background: #17365d;
-            color: white;
-        }
-
-        .progress-track {
-            width: 130px;
-            height: 10px;
-            background: #e5e5e5;
-            border-radius: 10px;
-            overflow: hidden;
-        }
-
-        .progress-fill {
-            height: 100%;
-            background: #26834a;
-        }
-
-        .section-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 15px;
-        }
-
-        .secondary {
-            color: #666;
-            font-size: 13px;
-        }
-
-        @media (max-width: 600px) {
-            body {
-                padding: 12px;
-            }
-        }
-    </style>
-</head>
-
-<body>
 
 <div class="container">
 
     <h1>Methodology Director Dashboard</h1>
+
+
+
+    <div class="section no-print">
+
+        <h2>Download Team Conversations Report</h2>
+
+        <form method="get"
+            action="{% url 'coaches_conversation:team_conversations_report_pdf' %}"
+            class="filter">
+
+            <div>
+                <label for="report_team">Select Team</label><br>
+                <select name="team" id="report_team" required>
+                    <option value="">Select Team</option>
+
+                    {% for team in teams %}
+                        <option value="{{ team.id }}">
+                            {{ team.name }}
+                            {% if team.age_group %}
+                                - {{ team.age_group }}
+                            {% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="report_date_from">From Date</label><br>
+                <input type="date" name="date_from" id="report_date_from">
+            </div>
+
+            <div>
+                <label for="report_date_to">To Date</label><br>
+                <input type="date" name="date_to" id="report_date_to">
+            </div>
+
+            <button type="submit">
+                Download Team PDF Report
+            </button>
+
+        </form>
+
+    </div>
+
+
+
 
     <p class="secondary">
         Coaches Conversations and Player Development Overview
@@ -706,5 +630,11 @@
 
 </div>
 
-</body>
-</html>
+
+
+
+
+
+
+
+{% endblock %}

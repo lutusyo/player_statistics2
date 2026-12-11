@@ -1,10 +1,14 @@
+{% extends "coaches_conversation/base.html" %}
 
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Player Conversation Profile</title>
-</head>
-<body>
+{% block title %}Player Profile | Azam FC Academy{% endblock %}
+{% block page_heading %}Player Development Profile{% endblock %}
+{% block page_subtitle %}
+{{ player.name }} {{ player.second_name }} {{ player.surname }}
+{% endblock %}
+
+{% block content %}
+
+
 
 <h1>Player Development Profile</h1>
 
@@ -144,5 +148,9 @@
     {% endif %}
 </p>
 
-</body>
-</html>
+
+
+
+<!-- Keep your existing player profile content here. -->
+
+{% endblock %}

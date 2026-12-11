@@ -1,10 +1,14 @@
+{% extends "coaches_conversation/base.html" %}
 
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Conversation Details</title>
-</head>
-<body>
+{% block title %}Conversation Details | Azam FC Academy{% endblock %}
+{% block page_heading %}Player Conversation{% endblock %}
+{% block page_subtitle %}
+{{ conversation.player }} | {{ conversation.team.name }}
+{% endblock %}
+
+{% block content %}
+
+
 
 <h1>Player Conversation</h1>
 
@@ -108,5 +112,7 @@
 
 {% endfor %}
 
-</body>
-</html>
+
+<!-- Keep your existing conversation details and completion button here. -->
+
+{% endblock %}

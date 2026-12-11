@@ -1,130 +1,17 @@
+{% extends "coaches_conversation/base.html" %}
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% block title %}Development Report | Azam FC Academy{% endblock %}
+{% block page_heading %}Player Development Report{% endblock %}
+{% block page_subtitle %}
+Historical development and conversation record for {{ player }}.
+{% endblock %}
 
-    <title>Player Development Report</title>
+{% block content %}
 
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f4f6f9;
-            color: #222;
-            margin: 0;
-            padding: 25px;
-        }
+<!-- Keep your existing player development report content here. -->
 
-        .container {
-            max-width: 1200px;
-            margin: auto;
-        }
+{% endblock %}
 
-        .section {
-            background: white;
-            padding: 22px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-        }
-
-        .stats {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 12px;
-        }
-
-        .stat {
-            background: #f4f6f9;
-            padding: 16px;
-            border-radius: 6px;
-        }
-
-        .stat h3 {
-            font-size: 13px;
-            color: #666;
-            font-weight: normal;
-        }
-
-        .number {
-            font-size: 27px;
-            font-weight: bold;
-        }
-
-        .conversation {
-            border-left: 4px solid #17365d;
-            padding: 15px 20px;
-            margin: 20px 0;
-            background: #fafafa;
-        }
-
-        .point {
-            border: 1px solid #ddd;
-            border-radius: 6px;
-            padding: 14px;
-            margin: 12px 0;
-            background: white;
-        }
-
-        .strength {
-            border-left: 4px solid #26834a;
-        }
-
-        .development {
-            border-left: 4px solid #c58a22;
-        }
-
-        .muted {
-            color: #666;
-            font-size: 13px;
-        }
-
-        .filter {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            align-items: end;
-        }
-
-        input, select, button {
-            padding: 9px;
-            border: 1px solid #ccc;
-            border-radius: 5px;
-        }
-
-        button {
-            background: #17365d;
-            color: white;
-            cursor: pointer;
-        }
-
-        a {
-            color: #174d85;
-        }
-
-        .video {
-            margin: 8px 0;
-        }
-
-        @media print {
-            body {
-                background: white;
-                padding: 0;
-            }
-
-            .section {
-                box-shadow: none;
-                break-inside: avoid;
-            }
-
-            .no-print {
-                display: none;
-            }
-        }
-    </style>
-</head>
-
-<body>
 
 <div class="container">
 
@@ -398,5 +285,8 @@
 
 </div>
 
-</body>
-</html>
+
+
+<!-- Keep your existing player development report content here. -->
+
+{% endblock %}

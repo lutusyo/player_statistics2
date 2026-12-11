@@ -1,10 +1,12 @@
+{% extends "coaches_conversation/base.html" %}
 
-<!DOCTYPE html>
-<html>
-<head>
-    <title>New Player Conversation</title>
-</head>
-<body>
+{% block title %}New Conversation | Azam FC Academy{% endblock %}
+{% block page_heading %}New Player Conversation{% endblock %}
+{% block page_subtitle %}Record a new conversation with {{ player }}.{% endblock %}
+
+{% block content %}
+
+
 
 <h1>New Player Conversation</h1>
 
@@ -34,5 +36,6 @@
     </a>
 </p>
 
-</body>
-</html>
+<!-- Keep your existing conversation creation form here. -->
+
+{% endblock %}

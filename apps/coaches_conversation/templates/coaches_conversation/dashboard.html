@@ -1,43 +1,81 @@
+{% extends "coaches_conversation/base.html" %}
 
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Coaches Conversations</title>
-</head>
-<body>
+{% block title %}Dashboard | Azam FC Academy{% endblock %}
+{% block page_heading %}Coaches Conversations{% endblock %}
+{% block page_subtitle %}Select a team and manage player conversations.{% endblock %}
 
-<h1>Coaches Conversations</h1>
+{% block content %}
 
-<h2>Select a Team</h2>
 
-{% for team in teams %}
-    <p>
-        <a href="{% url 'coaches_conversation:team_players' team.id %}">
-            {{ team.name }}
-            {% if team.age_group %}
-                - {{ team.age_group }}
-            {% endif %}
-        </a>
-    </p>
-{% empty %}
-    <p>No teams found.</p>
-{% endfor %}
 
-<hr>
+<div class="page-header">
+    <div>
+        <h1>Coaches Conversations</h1>
+        <p>Manage player conversations and development records.</p>
+    </div>
+</div>
 
-<h2>Recent Conversations</h2>
+<div class="section">
+    <h2>Select a Team</h2>
 
-{% for conversation in recent_conversations %}
-    <p>
-        <a href="{% url 'coaches_conversation:conversation_detail' conversation.id %}">
-            {{ conversation.player }}
-            - {{ conversation.team }}
-            - {{ conversation.conversation_date }}
-        </a>
-    </p>
-{% empty %}
-    <p>No conversations recorded yet.</p>
-{% endfor %}
+    <div class="stats">
+        {% for team in teams %}
+            <div class="stat-card">
+                <h3>{{ team.name }}</h3>
 
-</body>
-</html>
+                {% if team.age_group %}
+                    <p class="muted">{{ team.age_group }}</p>
+                {% endif %}
+
+                <a class="btn btn-primary"
+                   href="{% url 'coaches_conversation:team_players' team.id %}">
+                    View Players
+                </a>
+            </div>
+        {% empty %}
+            <p>No teams found.</p>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="section">
+    <h2>Recent Conversations</h2>
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Player</th>
+                    <th>Team</th>
+                    <th>Date</th>
+                    <th>Coach</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for conversation in recent_conversations %}
+                    <tr>
+                        <td>{{ conversation.player }}</td>
+                        <td>{{ conversation.team }}</td>
+                        <td>{{ conversation.conversation_date|date:"d M Y" }}</td>
+                        <td>{{ conversation.coach }}</td>
+                        <td>
+                            <a href="{% url 'coaches_conversation:conversation_detail' conversation.id %}">
+                                View
+                            </a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="5">No conversations recorded yet.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+
+
+{% endblock %}

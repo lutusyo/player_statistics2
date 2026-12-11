@@ -1,10 +1,12 @@
+{% extends "coaches_conversation/base.html" %}
 
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Team Players</title>
-</head>
-<body>
+{% block title %}Team Players | Azam FC Academy{% endblock %}
+{% block page_heading %}{{ team.name }}{% endblock %}
+{% block page_subtitle %}Player list and conversation management.{% endblock %}
+
+{% block content %}
+
+
 
 <h1>{{ team.name }} - Players</h1>
 
@@ -28,10 +30,10 @@
 
         <a href="{% url 'coaches_conversation:player_profile' player.id %}">
             View Profile
-        </a>
-
+        </a> 
+        |
         <a href="{% url 'coaches_conversation:create_conversation' team.id player.id %}">
-            Start Conversation
+            + Start Conversation
         </a>
     </div>
 
@@ -44,5 +46,7 @@
 {% endfor %}
 
 
-</body>
-</html>
+
+<!-- Keep your existing team players content here. -->
+
+{% endblock %}

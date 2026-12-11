@@ -1,10 +1,14 @@
+{% extends "coaches_conversation/base.html" %}
 
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Add Conversation Point</title>
-</head>
-<body>
+{% block title %}Add Conversation Point | Azam FC Academy{% endblock %}
+{% block page_heading %}Add Conversation Point{% endblock %}
+{% block page_subtitle %}
+{{ conversation.player }} | {{ conversation.team.name }}
+{% endblock %}
+
+{% block content %}
+
+
 
 <h1>Add Conversation Point</h1>
 
@@ -68,5 +72,6 @@
     </a>
 </p>
 
-</body>
-</html>
+<!-- Keep your existing point form and YouTube video formset here. -->
+
+{% endblock %}
