@@ -15,4 +15,5 @@ urlpatterns = [
     path("methodology-dashboard/", views.methodology_dashboard, name="methodology_dashboard",),
     path("player/<int:player_id>/development-report/", views.player_development_report, name="player_development_report",),
     path("player/<int:player_id>/development-report/pdf/", views.player_development_report_pdf, name="player_development_report_pdf",),
+    path("conversation/<int:pk>/complete/", views.complete_conversation, name="complete_conversation",),
 ]

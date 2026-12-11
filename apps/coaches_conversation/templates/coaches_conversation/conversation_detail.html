@@ -24,6 +24,26 @@
 
 <p>{{ conversation.summary|linebreaks }}</p>
 
+<p>
+    <strong>Status:</strong>
+    {% if conversation.status == "COMPLETED" %}
+        <span class="badge bg-success">Completed</span>
+    {% else %}
+        <span class="badge bg-warning text-dark">Draft</span>
+    {% endif %}
+</p>
+
+{% if conversation.status == "DRAFT" %}
+    <form method="POST"
+          action="{% url 'coaches_conversation:complete_conversation' conversation.pk %}"
+          onsubmit="return confirm('Are you sure you want to mark this conversation as completed?');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-success">
+            Mark as Completed
+        </button>
+    </form>
+{% endif %}
+
 <hr>
 
 <h2>Strengths and Development Areas</h2>

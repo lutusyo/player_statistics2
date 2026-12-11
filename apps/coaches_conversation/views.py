@@ -31,6 +31,10 @@ from reportlab.platypus import (
     KeepTogether,
 )
 
+from django.shortcuts import get_object_or_404, redirect
+from django.contrib import messages
+from django.views.decorators.http import require_POST
+
 
 def our_teams():
     return (Team.objects.filter(team_type="OUR_TEAM")
@@ -899,3 +903,21 @@ def player_development_report_pdf(request, player_id):
     document.build(story)
 
     return response
+
+
+
+@login_required
+@require_POST
+def complete_conversation(request, pk):
+    conversation = get_object_or_404(PlayerConversation, pk=pk)
+
+    conversation.status = PlayerConversation.Status.COMPLETED
+    conversation.save(update_fields=["status", "updated_at"])
+
+    messages.success(request, "Conversation marked as completed.")
+
+    return redirect(
+        "coaches_conversation:conversation_detail",
+        conversation_id=conversation.pk
+    )
+
