@@ -125,7 +125,7 @@ def training_minutes_entry(request):
         messages.success(request, "Training minutes saved successfully.")
 
         return redirect(
-            f"{reverse('reports_app:training_minutes_dashboard')}?team={selected_team.id}"
+            f"{reverse('reports_app:training_minutes_dashboard_new')}?team={selected_team.id}"
             f"&start_date={date}&end_date={date}"
         )
 
