@@ -58,6 +58,9 @@
         <a href="{% url 'reports_app:reports_dashboard' team.id %}">Team Reports</a>
         <a href="{% url 'players_app:export_team_players' team.id %}">Export List</a>
 
+        <h3>Conversation</h3>
+        <a href="{% url 'coaches_conversation:methodology_dashboard' %}"> Coaches Conversation Dashboard</a>
+
         <h3>Training</h3>
         <a href="{% url 'reports_app:training_minutes_entry' %}?team={{ team.id }}">Add Training Minutes</a>
         <a href="{% url 'reports_app:training_minutes_dashboard_new' %}?team={{ team.id }}">Minutes Dashboard</a>
