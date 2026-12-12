@@ -23,6 +23,9 @@ from version1.reports_app.views.training_min import training_minutes_entry
 from version1.reports_app.views.training_dashboard import ( training_minutes_dashboard, )
 
 from version1.reports_app.views2 import performance_potential_matrix
+from version1.reports_app.views.training_dashboard import training_minutes_dashboard_new
+from version1.reports_app.views.training_team_dashboard import training_team_dashboard
+
 
 app_name = 'reports_app'
 urlpatterns = [
@@ -119,7 +122,11 @@ urlpatterns = [
 
     # Training minutes
     path( "training-minutes/", training_minutes_entry, name="training_minutes_entry",),
-    path( "training-minutes/dashboard/", training_minutes_dashboard, name="training_minutes_dashboard",),
+    #path( "training-minutes/dashboard/", training_minutes_dashboard, name="training_minutes_dashboard",),
+
+  # Training minutes new
+    path("training-minutes/dashboard_new/", training_minutes_dashboard_new, name="training_minutes_dashboard_new",),
+    path("training-minutes/team/<int:team_id>/", training_team_dashboard, name="training_team_dashboard",),
 ]
 
 

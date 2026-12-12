@@ -1,0 +1,220 @@
+
+{% extends "base.html" %}
+
+{% block title %}Training Minutes Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Academy Training Dashboard</h2>
+            <p class="text-muted mb-0">
+                Team Training Participation Overview
+            </p>
+        </div>
+    </div>
+
+    <!-- DATE FILTER -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+
+            <form method="GET" class="row align-items-end">
+
+                <div class="col-md-4">
+                    <label class="form-label">Training Date</label>
+
+                    <input
+                        type="date"
+                        name="date"
+                        class="form-control"
+                        value="{{ selected_date|date:'Y-m-d' }}"
+                    >
+                </div>
+
+                <div class="col-md-2">
+                    <button class="btn btn-primary w-100">
+                        Filter
+                    </button>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+
+
+    <!-- ACADEMY SUMMARY -->
+    <h4 class="mb-3">Academy Overview</h4>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Total Participating</h6>
+                    <h2>{{ academy_totals.active_players }}</h2>
+                    <small>Unique players</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Regular Training</h6>
+                    <h2>{{ academy_totals.regular_players }}</h2>
+                    <small>
+                        {{ academy_totals.regular_minutes }} minutes
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Injured</h6>
+                    <h2>{{ academy_totals.injured_players }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Absent</h6>
+                    <h2>{{ academy_totals.absent_players }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">National Team</h6>
+                    <h2>{{ academy_totals.national_players }}</h2>
+                    <small>
+                        {{ academy_totals.national_minutes }} minutes
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Individual Participation</h6>
+                    <h2>{{ academy_totals.individual_players }}</h2>
+                    <small>
+                        {{ academy_totals.individual_minutes }} minutes
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Transition Players</h6>
+                    <h2>{{ academy_totals.transition_players }}</h2>
+                    <small>
+                        {{ academy_totals.transition_minutes }} minutes
+                    </small>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- TEAM STATISTICS -->
+    <div class="card shadow-sm">
+
+        <div class="card-header bg-white">
+            <h4 class="mb-0">Team Participation Statistics</h4>
+        </div>
+
+        <div class="card-body">
+
+            <div class="table-responsive">
+
+                <table class="table table-bordered table-hover align-middle">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>Team</th>
+                            <th>Regular Players</th>
+                            <th>Training Minutes</th>
+                            <th>Injured</th>
+                            <th>Absent</th>
+                            <th>National Team</th>
+                            <th>Transition In</th>
+                            <th>Transition Out</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for row in team_rows %}
+
+                        <tr>
+
+                            <td>
+                                <a
+                                    href="{% url 'reports_app:training_team_dashboard' row.team.id %}?date={{ selected_date|date:'Y-m-d' }}"
+                                    class="text-decoration-none fw-bold"
+                                >{{ row.team.name }}</a>
+                            </td>
+
+                            <td>{{ row.regular_count }}</td>
+
+                            <td>
+                                {{ row.regular_minutes }}
+                            </td>
+
+                            <td>{{ row.injured_count }}</td>
+
+                            <td>{{ row.absent_count }}</td>
+
+                            <td>{{ row.national_count }}</td>
+
+                            <td>
+                                {{ row.transition_in_count }}
+                                <small class="text-muted">
+                                    ({{ row.transition_in_minutes }} min)
+                                </small>
+                            </td>
+
+                            <td>
+                                {{ row.transition_out_count }}
+                                <small class="text-muted">
+                                    ({{ row.transition_out_minutes }} min)
+                                </small>
+                            </td>
+
+                        </tr>
+
+                        {% empty %}
+
+                        <tr>
+                            <td colspan="8" class="text-center">
+                                No teams found.
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

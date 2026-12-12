@@ -1,0 +1,160 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ selected_team.name }} Training Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+
+        <div>
+            <h2>{{ selected_team.name }} Training Dashboard</h2>
+            <p class="text-muted mb-0">
+                Team Training Participation
+            </p>
+        </div>
+
+        <a
+            href="{% url 'reports_app:training_minutes_dashboard' %}?date={{ selected_date|date:'Y-m-d' }}"
+            class="btn btn-outline-secondary"
+        >
+            Back to Academy Overview
+        </a>
+
+    </div>
+
+
+    <!-- DATE FILTER -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+
+            <form method="GET" class="row align-items-end">
+
+                <div class="col-md-4">
+                    <label class="form-label">Training Date</label>
+
+                    <input
+                        type="date"
+                        name="date"
+                        class="form-control"
+                        value="{{ selected_date|date:'Y-m-d' }}"
+                    >
+                </div>
+
+                <div class="col-md-2">
+                    <button class="btn btn-primary w-100">
+                        Filter
+                    </button>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+
+
+    <!-- SUMMARY CARDS -->
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Total Participating</h6>
+                    <h2>{{ summary.total_participating }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Regular Training</h6>
+                    <h2>{{ summary.regular_count }}</h2>
+                    <small>{{ summary.regular_minutes }} minutes</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Injured</h6>
+                    <h2>{{ summary.injured_count }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Absent</h6>
+                    <h2>{{ summary.absent_count }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">National Team</h6>
+                    <h2>{{ summary.national_count }}</h2>
+                    <small>{{ summary.national_minutes }} minutes</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Individual Participation</h6>
+                    <h2>{{ summary.individual_count }}</h2>
+                    <small>{{ summary.individual_minutes }} minutes</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Transition In</h6>
+                    <h2>{{ summary.transition_in_count }}</h2>
+                    <small>{{ summary.transition_in_minutes }} minutes</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Transition Out</h6>
+                    <h2>{{ summary.transition_out_count }}</h2>
+                    <small>{{ summary.transition_out_minutes }} minutes</small>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- PLAYER TABLES -->
+
+    {% include "training_minutes/_team_player_table.html" with title="Regular Training" players=regular_players show_minutes=True %}
+
+    {% include "training_minutes/_team_player_table.html" with title="Injured Players" players=injured_players %}
+
+    {% include "training_minutes/_team_player_table.html" with title="Absent Players" players=absent_players %}
+
+    {% include "training_minutes/_team_player_table.html" with title="National Team" players=national_players show_minutes=True %}
+
+    {% include "training_minutes/_team_player_table.html" with title="Individual Participation" players=individual_players show_minutes=True %}
+
+    {% include "training_minutes/_team_player_table.html" with title="Transition In – Players from Other Teams" players=transition_in_players show_minutes=True show_teams=True %}
+
+    {% include "training_minutes/_team_player_table.html" with title="Transition Out – Players Training Elsewhere" players=transition_out_players show_minutes=True show_teams=True %}
+
+</div>
+
+{% endblock %}

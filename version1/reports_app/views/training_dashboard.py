@@ -12,6 +12,22 @@ from ..models.previous_models import (
 )
 
 
+from collections import defaultdict
+
+from django.contrib import messages
+from django.shortcuts import render
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+
+from version1.teams_app.models import Team
+
+from ..models.previous_models import (
+    TrainingMinutes,
+    PlayerTrainingMinutes,
+    TrainingSessionType,
+    TrainingParticipationType,
+)
+
 def training_minutes_dashboard(request):
     today = timezone.localdate()
 
@@ -125,3 +141,282 @@ def training_minutes_dashboard(request):
     }
 
     return render(request, "training_minutes/training_minutes_dashboard.html", context,)
+
+
+
+
+
+
+
+
+
+
+def training_minutes_dashboard_new(request):
+
+    # ------------------------------------------------------
+    # 1. DATE FILTER - DEFAULT TO TODAY
+    # ------------------------------------------------------
+
+    selected_date = timezone.localdate()
+
+    date_value = request.GET.get("date")
+
+    if date_value:
+        parsed_date = parse_date(date_value)
+
+        if parsed_date:
+            selected_date = parsed_date
+        else:
+            messages.warning(request, "Invalid date selected.")
+
+    # ------------------------------------------------------
+    # 2. GET ACADEMY TEAMS
+    # ------------------------------------------------------
+
+    teams = list(
+        Team.objects
+        .filter(team_type="OUR_TEAM")
+        .select_related("age_group")
+        .order_by("age_group__code", "name")
+    )
+
+    # ------------------------------------------------------
+    # 3. GET TEAM TRAINING SESSIONS FOR SELECTED DATE
+    # ------------------------------------------------------
+
+    sessions = TrainingMinutes.objects.filter(
+        date=selected_date,
+        session=TrainingSessionType.TEAM,
+        team__team_type="OUR_TEAM",
+    )
+
+    # ------------------------------------------------------
+    # 4. GET ALL PLAYER TRAINING RECORDS
+    # ------------------------------------------------------
+
+    records = (
+        PlayerTrainingMinutes.objects
+        .filter(training_session__in=sessions)
+        .select_related(
+            "player",
+            "player__team",
+            "training_session",
+            "training_session__team",
+            "trained_with_team",
+        )
+    )
+
+    # ------------------------------------------------------
+    # 5. PREPARE TEAM STATISTICS
+    # ------------------------------------------------------
+
+    stats = defaultdict(lambda: {
+        "regular_players": set(),
+        "regular_minutes": 0,
+
+        "injured_players": set(),
+        "absent_players": set(),
+
+        "national_players": set(),
+        "national_minutes": 0,
+
+        "individual_players": set(),
+        "individual_minutes": 0,
+
+        "transition_out_players": set(),
+        "transition_out_minutes": 0,
+
+        "transition_in_players": set(),
+        "transition_in_minutes": 0,
+    })
+
+    # Academy-wide unique player collections
+    academy_active_players = set()
+    academy_injured_players = set()
+    academy_absent_players = set()
+    academy_national_players = set()
+    academy_individual_players = set()
+    academy_transition_players = set()
+
+    academy_regular_minutes = 0
+    academy_national_minutes = 0
+    academy_individual_minutes = 0
+    academy_transition_minutes = 0
+
+    # ------------------------------------------------------
+    # 6. PROCESS PLAYER RECORDS
+    # ------------------------------------------------------
+
+    for record in records:
+
+        player_id = record.player_id
+
+        session_team_id = record.training_session.team_id
+        destination_team_id = record.trained_with_team_id
+
+        participation = record.participation_type
+        minutes = record.minutes
+
+        team_stats = stats[session_team_id]
+
+        # REGULAR TEAM TRAINING
+        if participation == TrainingParticipationType.REGULAR:
+
+            if minutes > 0:
+                team_stats["regular_players"].add(player_id)
+                team_stats["regular_minutes"] += minutes
+
+                academy_active_players.add(player_id)
+                academy_regular_minutes += minutes
+
+        # INJURED
+        elif participation == TrainingParticipationType.INJURED:
+
+            team_stats["injured_players"].add(player_id)
+            academy_injured_players.add(player_id)
+
+        # ABSENT
+        elif participation == TrainingParticipationType.ABSENT:
+
+            team_stats["absent_players"].add(player_id)
+            academy_absent_players.add(player_id)
+
+        # NATIONAL TEAM
+        elif participation == TrainingParticipationType.NATIONAL_TEAM:
+
+            if minutes > 0:
+                team_stats["national_players"].add(player_id)
+                team_stats["national_minutes"] += minutes
+
+                academy_active_players.add(player_id)
+                academy_national_players.add(player_id)
+                academy_national_minutes += minutes
+
+        # INDIVIDUAL PARTICIPATION WITHIN A TEAM SESSION
+        elif participation == TrainingParticipationType.INDIVIDUAL:
+
+            if minutes > 0:
+                team_stats["individual_players"].add(player_id)
+                team_stats["individual_minutes"] += minutes
+
+                academy_active_players.add(player_id)
+                academy_individual_players.add(player_id)
+                academy_individual_minutes += minutes
+
+        # TRANSITION OUT / TRANSITION IN
+
+        elif participation == TrainingParticipationType.OTHER_TEAM:
+
+            registered_team_id = record.player.team_id
+
+            if minutes > 0 and destination_team_id:
+
+                if destination_team_id != registered_team_id:
+
+                    # Transition Out: player's registered team
+                    stats[registered_team_id]["transition_out_players"].add(
+                        player_id
+                    )
+
+                    stats[registered_team_id]["transition_out_minutes"] += minutes
+
+                    # Transition In: team receiving the player
+                    stats[destination_team_id]["transition_in_players"].add(
+                        player_id
+                    )
+
+                    stats[destination_team_id]["transition_in_minutes"] += minutes
+
+                    academy_active_players.add(player_id)
+                    academy_transition_players.add(player_id)
+                    academy_transition_minutes += minutes
+
+
+    # ------------------------------------------------------
+    # 7. BUILD TEAM TABLE
+    # ------------------------------------------------------
+
+    team_rows = []
+
+    for team in teams:
+
+        team_stats = stats[team.id]
+
+        team_rows.append({
+
+            "team": team,
+
+            "regular_count": len(team_stats["regular_players"]),
+            "regular_minutes": team_stats["regular_minutes"],
+
+            "injured_count": len(team_stats["injured_players"]),
+            "absent_count": len(team_stats["absent_players"]),
+
+            "national_count": len(team_stats["national_players"]),
+            "national_minutes": team_stats["national_minutes"],
+
+            "individual_count": len(team_stats["individual_players"]),
+            "individual_minutes": team_stats["individual_minutes"],
+
+            "transition_in_count": len(
+                team_stats["transition_in_players"]
+            ),
+            "transition_in_minutes": team_stats["transition_in_minutes"],
+
+            "transition_out_count": len(
+                team_stats["transition_out_players"]
+            ),
+            "transition_out_minutes": team_stats["transition_out_minutes"],
+
+        })
+
+    # ------------------------------------------------------
+    # 8. ACADEMY TOTALS
+    # ------------------------------------------------------
+
+    academy_totals = {
+
+        "active_players": len(academy_active_players),
+
+        "regular_players": len(
+            set().union(
+                *(stats[t.id]["regular_players"] for t in teams)
+            )
+        ) if teams else 0,
+
+        "regular_minutes": academy_regular_minutes,
+
+        "injured_players": len(academy_injured_players),
+
+        "absent_players": len(academy_absent_players),
+
+        "national_players": len(academy_national_players),
+
+        "national_minutes": academy_national_minutes,
+
+        "individual_players": len(academy_individual_players),
+
+        "individual_minutes": academy_individual_minutes,
+
+        "transition_players": len(academy_transition_players),
+
+        "transition_minutes": academy_transition_minutes,
+
+    }
+
+    # ------------------------------------------------------
+    # 9. CONTEXT
+    # ------------------------------------------------------
+
+    context = {
+        "selected_date": selected_date,
+        "team_rows": team_rows,
+        "academy_totals": academy_totals,
+    }
+
+    return render(
+        request,
+        "training_minutes/training_minutes_dashboard_new.html",
+        context
+    )
+

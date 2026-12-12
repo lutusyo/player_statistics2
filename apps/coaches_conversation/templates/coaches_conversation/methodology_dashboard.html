@@ -11,7 +11,6 @@
 
 <div class="container">
 
-    <h1>Methodology Director Dashboard</h1>
 
 
 
@@ -133,82 +132,91 @@
     </div>
 
 
-    <!-- PLAYER AND CONVERSATION OVERVIEW -->
+<!-- COMPACT GENERAL OVERVIEW -->
+
+<div class="overview-section">
 
     <h2>General Overview</h2>
 
-    <div class="stats-grid">
+    <div class="compact-stats-grid">
 
-        <div class="stat-card">
-            <h3>Active Players</h3>
-            <div class="stat-number">{{ total_players }}</div>
+        <div class="compact-stat-card">
+            <span class="compact-stat-label">Active Players</span>
+            <strong>{{ total_players }}</strong>
         </div>
 
-        <div class="stat-card">
-            <h3>Completed Conversations</h3>
-            <div class="stat-number">{{ total_conversations }}</div>
+        <div class="compact-stat-card">
+            <span class="compact-stat-label">Completed Conversations</span>
+            <strong>{{ total_conversations }}</strong>
         </div>
 
-        <div class="stat-card">
-            <h3>Players with Completed Conversations</h3>
-            <div class="stat-number">{{ players_with_completed }}</div>
+        <div class="compact-stat-card">
+            <span class="compact-stat-label">Players Completed</span>
+            <strong>{{ players_with_completed }}</strong>
         </div>
 
-        <div class="stat-card">
-            <h3>Players Without Completed Conversations</h3>
-            <div class="stat-number">{{ players_without_completed }}</div>
+        <div class="compact-stat-card">
+            <span class="compact-stat-label">Players Pending</span>
+            <strong>{{ players_without_completed }}</strong>
         </div>
 
-        <div class="stat-card">
-            <h3>Completion Rate</h3>
-            <div class="stat-number">{{ completion_rate }}%</div>
+        <div class="compact-stat-card highlight-stat">
+            <span class="compact-stat-label">Completion Rate</span>
+            <strong>{{ completion_rate }}%</strong>
         </div>
 
     </div>
 
+</div>
 
-    <!-- DEVELOPMENT OVERVIEW -->
+
+<!-- COMPACT DEVELOPMENT OVERVIEW -->
+
+<div class="overview-section">
 
     <h2>Development Overview</h2>
 
-    <div class="stats-grid">
+    <div class="compact-stats-grid development-stats-grid">
 
-        <div class="stat-card">
-            <h3>Strengths Identified</h3>
-            <div class="stat-number">{{ total_strengths }}</div>
+        <div class="compact-stat-card">
+            <span class="compact-stat-label">Strengths Identified</span>
+            <strong>{{ total_strengths }}</strong>
         </div>
 
-        <div class="stat-card">
-            <h3>Development Areas</h3>
-            <div class="stat-number">{{ total_development_areas }}</div>
+        <div class="compact-stat-card">
+            <span class="compact-stat-label">Development Areas</span>
+            <strong>{{ total_development_areas }}</strong>
         </div>
 
-        <div class="stat-card">
-            <h3>Improved / Achieved</h3>
-            <div class="stat-number">{{ improved_areas }}</div>
+        <div class="compact-stat-card status-improved">
+            <span class="compact-stat-label">Improved / Achieved</span>
+            <strong>{{ improved_areas }}</strong>
         </div>
 
-        <div class="stat-card">
-            <h3>Ongoing</h3>
-            <div class="stat-number">{{ ongoing_areas }}</div>
+        <div class="compact-stat-card status-ongoing">
+            <span class="compact-stat-label">Ongoing</span>
+            <strong>{{ ongoing_areas }}</strong>
         </div>
 
-        <div class="stat-card">
-            <h3>No Change</h3>
-            <div class="stat-number">{{ no_change_areas }}</div>
+        <div class="compact-stat-card status-unchanged">
+            <span class="compact-stat-label">No Change</span>
+            <strong>{{ no_change_areas }}</strong>
         </div>
 
-        <div class="stat-card">
-            <h3>Declined</h3>
-            <div class="stat-number">{{ declined_areas }}</div>
+        <div class="compact-stat-card status-declined">
+            <span class="compact-stat-label">Declined</span>
+            <strong>{{ declined_areas }}</strong>
         </div>
 
-        <div class="stat-card">
-            <h3>Not Reviewed</h3>
-            <div class="stat-number">{{ not_reviewed_areas }}</div>
+        <div class="compact-stat-card">
+            <span class="compact-stat-label">Not Reviewed</span>
+            <strong>{{ not_reviewed_areas }}</strong>
         </div>
 
     </div>
+
+</div>
+
 
 
     <!-- TEAM OVERVIEW -->
@@ -478,46 +486,54 @@
     </div>
 
 
-    <!-- LONGITUDINAL DEVELOPMENT ANALYSIS -->
+<!-- COMPACT LONGITUDINAL DEVELOPMENT ANALYSIS -->
 
-    <div class="team-section">
+<div class="team-section longitudinal-section">
 
-        <h2>Longitudinal Development Analysis</h2>
+    <h2>Longitudinal Development Analysis</h2>
 
-        <p class="secondary">
-            This section compares development points linked to earlier
-            observations through the previous_point relationship.
-        </p>
+    <p class="secondary longitudinal-description">
+        Tracks changes in development areas across conversations.
+    </p>
 
-        <div class="stats-grid">
 
-            <div class="stat-card">
-                <h3>Tracked Comparisons</h3>
-                <div class="stat-number">{{ total_tracked_comparisons }}</div>
-            </div>
+    <!-- COMPACT SUMMARY STATISTICS -->
 
-            <div class="stat-card">
-                <h3>Improved Comparisons</h3>
-                <div class="stat-number">{{ total_improved_comparisons }}</div>
-            </div>
+    <div class="compact-stats-grid longitudinal-stats-grid">
 
-            <div class="stat-card">
-                <h3>No Change</h3>
-                <div class="stat-number">{{ total_unchanged_comparisons }}</div>
-            </div>
-
-            <div class="stat-card">
-                <h3>Declined Comparisons</h3>
-                <div class="stat-number">{{ total_declined_comparisons }}</div>
-            </div>
-
+        <div class="compact-stat-card">
+            <span class="compact-stat-label">Tracked Comparisons</span>
+            <strong>{{ total_tracked_comparisons }}</strong>
         </div>
+
+        <div class="compact-stat-card status-improved">
+            <span class="compact-stat-label">Improved</span>
+            <strong>{{ total_improved_comparisons }}</strong>
+        </div>
+
+        <div class="compact-stat-card status-unchanged">
+            <span class="compact-stat-label">No Change</span>
+            <strong>{{ total_unchanged_comparisons }}</strong>
+        </div>
+
+        <div class="compact-stat-card status-declined">
+            <span class="compact-stat-label">Declined</span>
+            <strong>{{ total_declined_comparisons }}</strong>
+        </div>
+
+    </div>
+
+
+    <!-- PLAYER DEVELOPMENT COMPARISONS -->
+
+    <div class="longitudinal-subsection">
 
         <h3>Player Development Comparisons</h3>
 
-        <div class="table-wrapper">
+        <div class="table-wrapper compact-table-wrapper">
 
-            <table>
+            <table class="compact-table">
+
                 <thead>
                     <tr>
                         <th>Player</th>
@@ -555,72 +571,102 @@
 
                         <tr>
                             <td colspan="7">
-                                No linked development comparisons found
-                                for the selected filters.
+                                No linked development comparisons found.
                             </td>
                         </tr>
 
                     {% endfor %}
 
                 </tbody>
+
             </table>
 
         </div>
 
-        <hr>
+    </div>
+
+
+    <!-- COMBINED DEVELOPMENT POINT HISTORY -->
+
+    <div class="longitudinal-subsection">
 
         <h3>Development Point History</h3>
 
-        {% for item in player_trends_list %}
+        <div class="table-wrapper compact-table-wrapper">
 
-            <h4>
-                {{ item.player.name }}
-                {{ item.player.second_name }}
-                {{ item.player.surname }}
-                – {{ item.team.name }}
-            </h4>
+            <table class="compact-table">
 
-            <div class="table-wrapper">
+                <thead>
+                    <tr>
+                        <th>Player</th>
+                        <th>Previous Observation</th>
+                        <th>Previous Date</th>
+                        <th>Latest Observation</th>
+                        <th>Latest Date</th>
+                        <th>Category</th>
+                        <th>Progress</th>
+                    </tr>
+                </thead>
 
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Previous Observation</th>
-                            <th>Previous Date</th>
-                            <th>Latest Observation</th>
-                            <th>Latest Date</th>
-                            <th>Category</th>
-                            <th>Progress</th>
-                        </tr>
-                    </thead>
+                <tbody>
 
-                    <tbody>
+                    {% for item in player_trends_list %}
 
                         {% for comparison in item.comparisons %}
 
                             <tr>
+
+                                <td>
+                                    <a href="{% url 'coaches_conversation:player_profile' item.player.id %}">
+                                        {{ item.player.name }}
+                                        {{ item.player.second_name }}
+                                        {{ item.player.surname }}
+                                    </a>
+                                </td>
+
                                 <td>{{ comparison.previous_title }}</td>
-                                <td>{{ comparison.previous_date|date:"d M Y" }}</td>
+
+                                <td>
+                                    {{ comparison.previous_date|date:"d M Y" }}
+                                </td>
+
                                 <td>{{ comparison.current_title }}</td>
-                                <td>{{ comparison.current_date|date:"d M Y" }}</td>
+
+                                <td>
+                                    {{ comparison.current_date|date:"d M Y" }}
+                                </td>
+
                                 <td>{{ comparison.category }}</td>
-                                <td>{{ comparison.status }}</td>
+
+                                <td>
+                                    <span class="progress-label">
+                                        {{ comparison.status }}
+                                    </span>
+                                </td>
+
                             </tr>
 
                         {% endfor %}
 
-                    </tbody>
-                </table>
+                    {% empty %}
 
-            </div>
+                        <tr>
+                            <td colspan="7">
+                                No development history is available yet.
+                            </td>
+                        </tr>
 
-        {% empty %}
+                    {% endfor %}
 
-            <p>No development history is available yet.</p>
+                </tbody>
 
-        {% endfor %}
+            </table>
+
+        </div>
 
     </div>
+
+</div>
 
 
 

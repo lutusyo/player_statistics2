@@ -1,0 +1,75 @@
+
+<div class="card shadow-sm mb-4">
+
+    <div class="card-header bg-white">
+        <h5 class="mb-0">{{ title }}</h5>
+    </div>
+
+    <div class="card-body">
+
+        <div class="table-responsive">
+
+            <table class="table table-hover table-bordered align-middle">
+
+                <thead class="table-light">
+                    <tr>
+                        <th style="width:60px;">No.</th>
+                        <th>Player</th>
+
+                        {% if show_teams %}
+                            <th>Other Team / Registered Team</th>
+                        {% endif %}
+
+                        {% if show_minutes %}
+                            <th>Total Minutes</th>
+                        {% endif %}
+
+                        <th>Sessions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in players %}
+
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+
+                        <td>
+                            {{ item.player.name }}
+                            {{ item.player.second_name }}
+                            {{ item.player.surname }}
+                        </td>
+
+                        {% if show_teams %}
+                            <td>{{ item.teams }}</td>
+                        {% endif %}
+
+                        {% if show_minutes %}
+                            <td>{{ item.minutes }}</td>
+                        {% endif %}
+
+                        <td>{{ item.sessions }}</td>
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td
+                            colspan="{% if show_teams and show_minutes %}5{% elif show_teams or show_minutes %}4{% else %}3{% endif %}"
+                            class="text-center text-muted py-3"
+                        >
+                            No players recorded in this category.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+</div>
