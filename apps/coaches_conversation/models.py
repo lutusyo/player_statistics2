@@ -6,7 +6,43 @@ from django.utils import timezone
 from version1.players_app.models import Player
 from version1.teams_app.models import Team
 
+
+class ConversationPeriod(models.Model):
+
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        CLOSED = "CLOSED", "Closed"
+
+    name = models.CharField(max_length=150, help_text="Example: First Conversation - 2026",)
+    season = models.CharField(max_length=20)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN,)
+    created_by = models.ForeignKey( settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_conversation_periods",)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-start_date", "-created_at"]
+        verbose_name = "Conversation Period"
+        verbose_name_plural = "Conversation Periods"
+
+    def clean(self):
+        super().clean()
+
+        if self.start_date and self.end_date:
+            if self.end_date < self.start_date:
+                raise ValidationError(
+                    "The end date cannot be earlier than the start date."
+                )
+
+    def __str__(self):
+        return f"{self.name} ({self.start_date} - {self.end_date})"
+
+
+
 class PlayerConversation(models.Model):
+
+    period = models.ForeignKey(ConversationPeriod, on_delete=models.PROTECT, null=True, blank=True, related_name="player_conversations",)
 
     class Status(models.TextChoices):
         DRAFT = "DRAFT", "Draft"
@@ -40,6 +76,11 @@ class PlayerConversation(models.Model):
 
     def __str__(self):
         return f"{self.player} - {self.conversation_date}"
+
+
+
+
+
 
 
 class ConversationPoint(models.Model):

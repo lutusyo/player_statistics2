@@ -1,0 +1,47 @@
+{% extends "coaches_conversation/base.html" %}
+
+{% block title %}Create Conversation Period | Azam FC Academy{% endblock %}
+{% block page_heading %}Create Conversation Period{% endblock %}
+{% block page_subtitle %}Set the shared reporting period for all academy players.{% endblock %}
+
+{% block content %}
+
+<div class="section">
+    <h2>New Conversation Period</h2>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        {% for field in form %}
+            <div class="form-group">
+                <label for="{{ field.id_for_label }}">
+                    {{ field.label }}
+                </label>
+
+                {{ field }}
+
+                {% if field.help_text %}
+                    <small>{{ field.help_text }}</small>
+                {% endif %}
+
+                {% for error in field.errors %}
+                    <p class="text-danger">{{ error }}</p>
+                {% endfor %}
+            </div>
+        {% endfor %}
+
+        {% for error in form.non_field_errors %}
+            <p class="text-danger">{{ error }}</p>
+        {% endfor %}
+
+        <button type="submit" class="btn btn-primary">
+            Create Period
+        </button>
+
+        <a href="{% url 'coaches_conversation:conversation_periods' %}">
+            Cancel
+        </a>
+    </form>
+</div>
+
+{% endblock %}

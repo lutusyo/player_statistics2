@@ -1,0 +1,43 @@
+{% extends "coaches_conversation/base.html" %}
+
+{% block title %}Select Conversation Period | Azam FC Academy{% endblock %}
+{% block page_heading %}Start Player Conversation{% endblock %}
+{% block page_subtitle %}Select an existing conversation period.{% endblock %}
+
+{% block content %}
+
+<div class="section">
+    <h2>
+        {{ player.name }}
+        {{ player.second_name }}
+        {{ player.surname }}
+    </h2>
+
+    <p><strong>Team:</strong> {{ team.name }}</p>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        <div class="form-group">
+            <label for="{{ form.period.id_for_label }}">
+                Select Conversation Period
+            </label>
+
+            {{ form.period }}
+
+            {% for error in form.period.errors %}
+                <p class="text-danger">{{ error }}</p>
+            {% endfor %}
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+            Continue
+        </button>
+
+        <a href="{% url 'coaches_conversation:player_profile' player.id %}">
+            Cancel
+        </a>
+    </form>
+</div>
+
+{% endblock %}

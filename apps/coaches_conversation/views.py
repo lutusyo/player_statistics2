@@ -6,8 +6,18 @@ from django.utils.dateparse import parse_date
 from version1.players_app.models import Player
 from version1.teams_app.models import Team
 
-from .forms import PlayerConversationForm, ConversationPointForm, ConversationPointVideoFormSet
-from .models import PlayerConversation, ConversationPoint
+from .forms import (
+    ConversationPeriodForm,
+    ConversationPeriodSelectForm,
+    ConversationPointForm,
+    ConversationPointVideoFormSet,
+)
+
+from .models import (
+    ConversationPeriod,
+    PlayerConversation,
+    ConversationPoint,
+)
 
 from django.http import HttpResponse
 
@@ -47,6 +57,53 @@ def our_teams():
             .select_related("age_group").order_by("age_group__name", "name"))
 
 
+@login_required
+def conversation_periods(request):
+    periods = (
+        ConversationPeriod.objects
+        .select_related("created_by")
+        .order_by("-start_date", "-created_at")
+    )
+
+    return render(
+        request,
+        "coaches_conversation/conversation_periods.html",
+        {
+            "periods": periods,
+        },
+    )
+
+
+@login_required
+def create_conversation_period(request):
+    if request.method == "POST":
+        form = ConversationPeriodForm(request.POST)
+
+        if form.is_valid():
+            period = form.save(commit=False)
+            period.created_by = request.user
+            period.full_clean()
+            period.save()
+
+            messages.success(
+                request,
+                "Conversation period created successfully.",
+            )
+
+            return redirect("coaches_conversation:conversation_periods")
+
+    else:
+        form = ConversationPeriodForm()
+
+    return render(
+        request,
+        "coaches_conversation/create_conversation_period.html",
+        {
+            "form": form,
+        },
+    )
+
+
 def percentage(part, total):
     return round(part / total * 100, 1) if total else 0
 
@@ -70,24 +127,66 @@ def team_players(request, team_id):
 
 @login_required
 def create_conversation(request, team_id, player_id):
-    team = get_object_or_404(Team, pk=team_id, team_type="OUR_TEAM")
-    player = get_object_or_404(Player, pk=player_id, team=team, is_active=True)
+    team = get_object_or_404(
+        Team,
+        pk=team_id,
+        team_type="OUR_TEAM",
+    )
+
+    player = get_object_or_404(
+        Player,
+        pk=player_id,
+        team=team,
+        is_active=True,
+    )
 
     if request.method == "POST":
-        form = PlayerConversationForm(request.POST)
-        if form.is_valid():
-            conversation = form.save(commit=False)
-            conversation.team, conversation.player = team, player
-            conversation.coach = request.user
-            conversation.save()
-            messages.success(request, "Conversation created successfully.")
-            return redirect("coaches_conversation:conversation_detail",
-                            conversation_id=conversation.pk)
-    else:
-        form = PlayerConversationForm()
+        form = ConversationPeriodSelectForm(request.POST)
 
-    return render(request, "coaches_conversation/create_conversation.html",
-                  {"form": form, "team": team, "player": player})
+        if form.is_valid():
+            period = form.cleaned_data["period"]
+
+            conversation, created = PlayerConversation.objects.get_or_create(
+                player=player,
+                period=period,
+                defaults={
+                    "team": team,
+                    "coach": request.user,
+                    "season": period.season,
+                    "cycle_name": period.name,
+                    "conversation_date": period.start_date,
+                },
+            )
+
+            if created:
+                messages.success(
+                    request,
+                    f"Conversation started for {period.name}.",
+                )
+            else:
+                messages.info(
+                    request,
+                    f"A conversation for {period.name} already exists for this player. "
+                    "You can continue working on it.",
+                )
+
+            return redirect(
+                "coaches_conversation:conversation_detail",
+                conversation_id=conversation.pk,
+            )
+
+    else:
+        form = ConversationPeriodSelectForm()
+
+    return render(
+        request,
+        "coaches_conversation/select_conversation_period.html",
+        {
+            "form": form,
+            "team": team,
+            "player": player,
+        },
+    )
 
 
 @login_required
@@ -131,25 +230,61 @@ def add_conversation_point(request, conversation_id):
     })
 
 
+
+
+
 @login_required
 def player_profile(request, player_id):
-    player = get_object_or_404(Player.objects.select_related("team"), pk=player_id)
-    conversations = (PlayerConversation.objects.filter(player=player)
-                     .select_related("team", "coach")
-                     .prefetch_related("points__videos", "points__previous_point")
-                     .order_by("-conversation_date", "-created_at"))
-    points = ConversationPoint.objects.filter(conversation__player=player)
-    Type, Progress = ConversationPoint.PointType, ConversationPoint.ProgressStatus
+    player = get_object_or_404(
+        Player.objects.select_related("team"),
+        pk=player_id,
+    )
 
-    return render(request, "coaches_conversation/player_profile.html", {
-        "player": player,
-        "conversations": conversations,
-        "total_conversations": conversations.count(),
-        "total_strengths": points.filter(point_type=Type.STRENGTH).count(),
-        "total_development_areas": points.filter(point_type=Type.DEVELOPMENT).count(),
-        "improved_points": points.filter(progress_status=Progress.IMPROVED).count(),
-        "declined_points": points.filter(progress_status=Progress.DECLINED).count(),
-    })
+    conversations = (
+        PlayerConversation.objects
+        .filter(player=player)
+        .select_related("team", "coach", "period")
+        .prefetch_related(
+            "points__videos",
+            "points__previous_point",
+        )
+        .order_by("-conversation_date", "-created_at")
+    )
+
+    points = ConversationPoint.objects.filter(
+        conversation__player=player
+    )
+
+    Type = ConversationPoint.PointType
+    Progress = ConversationPoint.ProgressStatus
+
+    period_form = ConversationPeriodSelectForm()
+
+    return render(
+        request,
+        "coaches_conversation/player_profile.html",
+        {
+            "player": player,
+            "conversations": conversations,
+            "period_form": period_form,
+            "total_conversations": conversations.count(),
+            "total_strengths": points.filter(
+                point_type=Type.STRENGTH
+            ).count(),
+            "total_development_areas": points.filter(
+                point_type=Type.DEVELOPMENT
+            ).count(),
+            "improved_points": points.filter(
+                progress_status=Progress.IMPROVED
+            ).count(),
+            "declined_points": points.filter(
+                progress_status=Progress.DECLINED
+            ).count(),
+        },
+    )
+
+
+
 
 
 @login_required
@@ -203,51 +338,99 @@ def compare_conversations(request, player_id):
 
 @login_required
 def methodology_dashboard(request):
+
     # 1. Filter options
     teams = our_teams()
-    seasons = (PlayerConversation.objects.values_list("season", flat=True)
-               .distinct().order_by("-season"))
-    selected_season = request.GET.get("season", "")
-    selected_team = request.GET.get("team", "")
-    date_from = request.GET.get("date_from", "")
-    date_to = request.GET.get("date_to", "")
 
-    # 2. Filter conversations
-    conversations = PlayerConversation.objects.filter(
-        team__team_type="OUR_TEAM", status=PlayerConversation.Status.COMPLETED,
-    ).select_related("player", "team", "team__age_group", "coach")
+    periods = ConversationPeriod.objects.order_by(
+        "-start_date", "-created_at"
+    )
+
+    seasons = (
+        PlayerConversation.objects
+        .values_list("season", flat=True)
+        .distinct()
+        .order_by("-season")
+    )
+
+    selected_period = request.GET.get("period", "").strip()
+    selected_season = request.GET.get("season", "").strip()
+    selected_team = request.GET.get("team", "").strip()
+
+    # 2. Get conversations and apply filters
+    all_conversations = (
+        PlayerConversation.objects
+        .filter(team__team_type="OUR_TEAM")
+        .select_related(
+            "player", "team", "team__age_group", "coach", "period"
+        )
+    )
+
+    if selected_period:
+        if selected_period.isdigit():
+            all_conversations = all_conversations.filter(
+                period_id=int(selected_period)
+            )
+        else:
+            selected_period = ""
 
     if selected_season:
-        conversations = conversations.filter(season=selected_season)
+        all_conversations = all_conversations.filter(
+            season=selected_season
+        )
 
     selected_team_id = None
+
     if selected_team:
-        try:
+        if selected_team.isdigit():
             selected_team_id = int(selected_team)
-            conversations = conversations.filter(team_id=selected_team_id)
-        except (ValueError, TypeError):
+            all_conversations = all_conversations.filter(
+                team_id=selected_team_id
+            )
+        else:
             selected_team = ""
 
-    start = parse_date(date_from) if date_from else None
-    end = parse_date(date_to) if date_to else None
-    if start:
-        conversations = conversations.filter(conversation_date__gte=start)
-    if end:
-        conversations = conversations.filter(conversation_date__lte=end)
+    # Completion statistics use completed conversations only.
+    conversations = all_conversations.filter(
+        status=PlayerConversation.Status.COMPLETED
+    )
 
-    # 3. Active players and completion
-    active_players = Player.objects.filter(team__team_type="OUR_TEAM", is_active=True)
+    # 3. Active players and completion statistics
+    active_players = Player.objects.filter(
+        team__team_type="OUR_TEAM",
+        is_active=True,
+    )
+
     if selected_team_id:
-        active_players = active_players.filter(team_id=selected_team_id)
+        active_players = active_players.filter(
+            team_id=selected_team_id
+        )
 
     total_players = active_players.count()
-    completed = len(set(conversations.values_list("player_id", flat=True).distinct()))
+
+    completed = conversations.values_list(
+        "player_id", flat=True
+    ).distinct().count()
 
     # 4. Point statistics
-    Type, Progress = ConversationPoint.PointType, ConversationPoint.ProgressStatus
-    points = ConversationPoint.objects.filter(conversation__in=conversations)
-    development = points.filter(point_type=Type.DEVELOPMENT)
+    Type = ConversationPoint.PointType
+    Progress = ConversationPoint.ProgressStatus
+
+    points = ConversationPoint.objects.filter(
+        conversation__in=conversations
+    )
+
+    development = points.filter(
+        point_type=Type.DEVELOPMENT
+    )
+
     development_points = development
+
+    def count_status(*statuses):
+        return development.filter(
+            progress_status__in=statuses
+        ).count()
+
 
     def count_status(*statuses):
         return development.filter(progress_status__in=statuses).count()
@@ -399,7 +582,6 @@ def methodology_dashboard(request):
         development_points
         .filter(
             previous_point__isnull=False,
-            previous_point__conversation__in=conversations,
             previous_point__point_type=ConversationPoint.PointType.DEVELOPMENT,
         )
         .select_related(
@@ -511,8 +693,12 @@ def methodology_dashboard(request):
         "seasons": seasons,
         "selected_season": selected_season,
         "selected_team": selected_team,
-        "date_from": date_from,
-        "date_to": date_to,
+
+        "periods": periods,
+        "selected_period": selected_period,
+
+        #"date_from": date_from,
+        #"date_to": date_to,
         "total_players": total_players,
         "total_conversations": conversations.count(),
         "players_with_completed": completed,

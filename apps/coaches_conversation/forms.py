@@ -1,18 +1,17 @@
-
 from django import forms
 from django.forms import inlineformset_factory
 
 from .models import (
+    ConversationPeriod,
     PlayerConversation,
     ConversationPoint,
     ConversationPointVideo,
 )
-from apps.core.choices import CompetitionType, SeasonChoices, PitchType
+
+from apps.core.choices import SeasonChoices
 
 
-
-class PlayerConversationForm(forms.ModelForm):
-
+class ConversationPeriodForm(forms.ModelForm):
     season = forms.ChoiceField(
         choices=SeasonChoices.choices,
         widget=forms.Select(attrs={
@@ -21,28 +20,48 @@ class PlayerConversationForm(forms.ModelForm):
     )
 
     class Meta:
-        model = PlayerConversation
+        model = ConversationPeriod
         fields = [
+            "name",
             "season",
-            "cycle_name",
-            "conversation_date",
-            "summary",
+            "start_date",
+            "end_date",
         ]
 
         widgets = {
-            "cycle_name": forms.TextInput(attrs={
+            "name": forms.TextInput(attrs={
                 "class": "form-control",
                 "placeholder": "Example: First Conversation",
             }),
-            "conversation_date": forms.DateInput(attrs={
+            "start_date": forms.DateInput(attrs={
                 "class": "form-control",
                 "type": "date",
             }),
-            "summary": forms.Textarea(attrs={
+            "end_date": forms.DateInput(attrs={
                 "class": "form-control",
-                "rows": 4,
+                "type": "date",
             }),
         }
+
+
+class ConversationPeriodSelectForm(forms.Form):
+    period = forms.ModelChoiceField(
+        queryset=ConversationPeriod.objects.none(),
+        empty_label="Select a conversation period",
+        widget=forms.Select(attrs={
+            "class": "form-control",
+        }),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.fields["period"].queryset = (
+            ConversationPeriod.objects
+            .filter(status=ConversationPeriod.Status.OPEN)
+            .order_by("-start_date")
+        )
+
 
 class ConversationPointForm(forms.ModelForm):
 

@@ -2,7 +2,8 @@
 {% extends "coaches_conversation/base.html" %}
 
 {% block title %} Methodology Director Dashboard | Azam FC Academy {% endblock %}
-{% block page_heading %}Methodology Direstor Dashboard {% endblock %}
+
+{% block page_heading %}Methodology Director Dashboard{% endblock %}
 
 {% block content %}
 
@@ -72,6 +73,23 @@
         <form method="get">
 
             <div class="filter-field">
+                <label for="period">Conversation Period</label>
+
+                <select name="period" id="period">
+                    <option value="">All Periods</option>
+
+                    {% for period in periods %}
+                        <option value="{{ period.id }}"
+                            {% if selected_period == period.id|stringformat:"s" %}selected{% endif %}>
+                            {{ period.name }}
+                            ({{ period.start_date|date:"d M Y" }} -
+                            {{ period.end_date|date:"d M Y" }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="filter-field">
                 <label for="season">Season</label>
 
                 <select name="season" id="season">
@@ -96,29 +114,10 @@
                         <option value="{{ team.id }}"
                             {% if selected_team == team.id|stringformat:"s" %}selected{% endif %}>
                             {{ team.name }}
+                            {% if team.age_group %}- {{ team.age_group }}{% endif %}
                         </option>
                     {% endfor %}
                 </select>
-            </div>
-
-            <div class="filter-field">
-                <label for="date_from">From</label>
-                <input
-                    type="date"
-                    name="date_from"
-                    id="date_from"
-                    value="{{ date_from }}"
-                >
-            </div>
-
-            <div class="filter-field">
-                <label for="date_to">To</label>
-                <input
-                    type="date"
-                    name="date_to"
-                    id="date_to"
-                    value="{{ date_to }}"
-                >
             </div>
 
             <button type="submit">Apply Filters</button>
@@ -130,6 +129,7 @@
         </form>
 
     </div>
+
 
 
 <!-- COMPACT GENERAL OVERVIEW -->

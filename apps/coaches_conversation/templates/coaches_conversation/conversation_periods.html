@@ -1,0 +1,54 @@
+{% extends "coaches_conversation/base.html" %}
+
+{% block title %}Conversation Periods | Azam FC Academy{% endblock %}
+{% block page_heading %}Conversation Periods{% endblock %}
+{% block page_subtitle %}Manage shared conversation periods for academy players.{% endblock %}
+
+{% block content %}
+
+<div class="section">
+    <div class="page-header">
+        <h2>All Conversation Periods</h2>
+
+        <a href="{% url 'coaches_conversation:create_conversation_period' %}"
+           class="btn btn-primary">
+            + Create Period
+        </a>
+    </div>
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Period</th>
+                    <th>Season</th>
+                    <th>Start Date</th>
+                    <th>End Date</th>
+                    <th>Status</th>
+                    <th>Created By</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for period in periods %}
+                    <tr>
+                        <td>{{ period.name }}</td>
+                        <td>{{ period.season }}</td>
+                        <td>{{ period.start_date|date:"d M Y" }}</td>
+                        <td>{{ period.end_date|date:"d M Y" }}</td>
+                        <td>{{ period.get_status_display }}</td>
+                        <td>{{ period.created_by }}</td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            No conversation periods have been created.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}
