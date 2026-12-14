@@ -56,6 +56,12 @@ from .models import ConversationPeriod
 from django.http import FileResponse
 from .models import TeamConversationReportUpload
 
+from django.http import FileResponse
+from django.utils.text import slugify
+from .models import TeamConversationReportUpload
+
+from django.db.models import Q
+
 def our_teams():
     return (Team.objects.filter(team_type="OUR_TEAM")
             .select_related("age_group").order_by("age_group__name", "name"))
@@ -693,16 +699,21 @@ def methodology_dashboard(request):
 
 
 
-    uploaded_team_reports = ( TeamConversationReportUpload.objects.select_related("team", "period", "uploaded_by")
+    uploaded_team_reports = (
+        TeamConversationReportUpload.objects
+        .select_related("team", "period", "uploaded_by")
         .all()
     )
 
     if selected_period:
-        uploaded_team_reports = uploaded_team_reports.filter(period_id=selected_period)
+        uploaded_team_reports = uploaded_team_reports.filter(
+            period_id=selected_period
+        )
 
     if selected_team:
-        uploaded_team_reports = uploaded_team_reports.filter(team_id=selected_team)
-
+        uploaded_team_reports = uploaded_team_reports.filter(
+            Q(team_id=selected_team) | Q(report_type="GOALKEEPING")
+        )
 
     return render(request, "coaches_conversation/methodology_dashboard.html", {
         "teams": teams,
@@ -745,6 +756,7 @@ def methodology_dashboard(request):
 
 
         "uploaded_team_reports": uploaded_team_reports,
+        
 
     })
 
@@ -1466,6 +1478,7 @@ def complete_conversation(request, pk):
 
 @login_required
 def download_team_conversation_pdf(request, report_id):
+
     report = get_object_or_404(
         TeamConversationReportUpload.objects.select_related(
             "team",
@@ -1474,10 +1487,14 @@ def download_team_conversation_pdf(request, report_id):
         pk=report_id,
     )
 
-    filename = (
-        f"{report.team.name}-{report.period.name}-conversations.pdf"
-        .replace(" ", "-")
-    )
+    if report.report_type == "GOALKEEPING":
+        filename = f"Goalkeeping-{report.period.name}-conversations.pdf"
+    else:
+        filename = (
+            f"{report.team.name}-{report.period.name}-conversations.pdf"
+        )
+
+    filename = slugify(filename.replace(".pdf", "")) + ".pdf"
 
     return FileResponse(
         report.pdf_file.open("rb"),

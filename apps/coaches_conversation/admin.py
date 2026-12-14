@@ -7,6 +7,12 @@ from .models import (
     ConversationPointVideo,
 )
 
+from django.contrib import admin
+from .models import TeamConversationReportUpload
+
+
+from django.contrib import admin
+from .models import TeamConversationReportUpload
 
 class ConversationPointInline(admin.TabularInline):
     model = ConversationPoint
@@ -60,13 +66,14 @@ class ConversationPointVideoAdmin(admin.ModelAdmin):
 
 
 
-from django.contrib import admin
-from .models import TeamConversationReportUpload
+
 
 
 @admin.register(TeamConversationReportUpload)
 class TeamConversationReportUploadAdmin(admin.ModelAdmin):
+
     list_display = (
+        "report_type",
         "team",
         "period",
         "uploaded_by",
@@ -74,6 +81,7 @@ class TeamConversationReportUploadAdmin(admin.ModelAdmin):
     )
 
     list_filter = (
+        "report_type",
         "period",
         "team",
     )
@@ -92,5 +100,8 @@ class TeamConversationReportUploadAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         if not obj.pk:
             obj.uploaded_by = request.user
+
+        if obj.report_type == "GOALKEEPING":
+            obj.team = None
 
         super().save_model(request, obj, form, change)

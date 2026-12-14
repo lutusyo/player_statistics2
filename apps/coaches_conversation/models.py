@@ -220,10 +220,23 @@ class ConversationPointVideo(models.Model):
 
 
 class TeamConversationReportUpload(models.Model):
+
+    class ReportType(models.TextChoices):
+        TEAM = "TEAM", "Team Report"
+        GOALKEEPING = "GOALKEEPING", "Goalkeeping Report"
+
+    report_type = models.CharField(
+        max_length=20,
+        choices=ReportType.choices,
+        default=ReportType.TEAM,
+    )
+
     team = models.ForeignKey(
         Team,
         on_delete=models.PROTECT,
         related_name="conversation_report_uploads",
+        null=True,
+        blank=True,
     )
 
     period = models.ForeignKey(
@@ -249,13 +262,32 @@ class TeamConversationReportUpload(models.Model):
         ordering = ["-uploaded_at"]
         verbose_name = "Team Conversation PDF"
         verbose_name_plural = "Team Conversation PDFs"
+
         constraints = [
             models.UniqueConstraint(
                 fields=["team", "period"],
+                condition=models.Q(report_type="TEAM"),
                 name="unique_team_conversation_pdf_per_period",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["period"],
+                condition=models.Q(report_type="GOALKEEPING"),
+                name="unique_goalkeeping_pdf_per_period",
+            ),
         ]
 
+    def clean(self):
+        super().clean()
+
+        if self.report_type == self.ReportType.TEAM and not self.team:
+            raise ValidationError("Please select a team for a team report.")
+
+        if self.report_type == self.ReportType.GOALKEEPING:
+            self.team = None
+
     def __str__(self):
+        if self.report_type == self.ReportType.GOALKEEPING:
+            return f"Goalkeeping Report - {self.period.name}"
+
         return f"{self.team} - {self.period.name}"
     

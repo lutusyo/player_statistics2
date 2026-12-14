@@ -9,49 +9,189 @@
 
 
 
+<style>
+    .compact-control-section {
+        display: grid;
+        grid-template-columns: 1fr 1.4fr;
+        gap: 15px;
+        margin-bottom: 18px;
+    }
+
+    .compact-control-card {
+        padding: 14px 16px;
+        border: 1px solid #e2e6ea;
+        border-radius: 8px;
+        background: #fff;
+    }
+
+    .compact-control-card h2 {
+        font-size: 17px;
+        margin: 0 0 10px;
+    }
+
+    .compact-control-form {
+        display: flex;
+        align-items: end;
+        flex-wrap: wrap;
+        gap: 9px;
+    }
+
+    .compact-control-form .filter-field {
+        flex: 1;
+        min-width: 130px;
+        margin: 0;
+    }
+
+    .compact-control-form label {
+        display: block;
+        font-size: 12px;
+        margin-bottom: 4px;
+    }
+
+    .compact-control-form select {
+        width: 100%;
+        padding: 8px;
+        font-size: 13px;
+    }
+
+    .compact-control-form button,
+    .compact-control-form a {
+        white-space: nowrap;
+        padding: 9px 12px;
+        font-size: 13px;
+    }
+
+    .compact-control-form .reset-link {
+        text-decoration: none;
+        padding: 9px 8px;
+    }
+
+    @media (max-width: 850px) {
+        .compact-control-section {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+
+
+
 
 <div class="container">
 
 
 
 
-    <div class="section no-print">
+    <div class="compact-control-section no-print">
 
-        <h2>Download Team Conversations Report</h2>
+        <!-- DOWNLOAD REPORT -->
 
-        <form method="get"
-            action="{% url 'coaches_conversation:team_conversations_report_pdf' %}">
+        <div class="compact-control-card">
 
-            <div class="filter-field">
-                <label for="pdf_team">Team</label>
-                <select name="team" id="pdf_team" required>
-                    <option value="">Select Team</option>
-                    {% for team in teams %}
-                        <option value="{{ team.id }}">
-                            {{ team.name }}
-                            {% if team.age_group %}- {{ team.age_group }}{% endif %}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
+            <h2>Download Team Report</h2>
 
-            <div class="filter-field">
-                <label for="pdf_period">Conversation Period</label>
-                <select name="period" id="pdf_period" required>
-                    <option value="">Select Conversation Period</option>
-                    {% for period in periods %}
-                        <option value="{{ period.id }}">
-                            {{ period.name }}
-                            ({{ period.start_date|date:"d M Y" }} -
-                            {{ period.end_date|date:"d M Y" }})
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
+            <form method="get"
+                action="{% url 'coaches_conversation:team_conversations_report_pdf' %}"
+                class="compact-control-form">
 
-            <button type="submit">Download PDF Report</button>
-        </form>        
+                <div class="filter-field">
+                    <label for="pdf_team">Team</label>
 
+                    <select name="team" id="pdf_team" required>
+                        <option value="">Select Team</option>
+
+                        {% for team in teams %}
+                            <option value="{{ team.id }}">
+                                {{ team.name }}{% if team.age_group %} - {{ team.age_group }}{% endif %}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="filter-field">
+                    <label for="pdf_period">Period</label>
+
+                    <select name="period" id="pdf_period" required>
+                        <option value="">Select Period</option>
+
+                        {% for period in periods %}
+                            <option value="{{ period.id }}">
+                                {{ period.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <button type="submit">Download PDF</button>
+
+            </form>
+
+        </div>
+
+
+        <!-- DASHBOARD FILTERS -->
+
+        <div class="compact-control-card">
+
+            <h2>Dashboard Filters</h2>
+
+            <form method="get" class="compact-control-form">
+
+                <div class="filter-field">
+                    <label for="period">Conversation Period</label>
+
+                    <select name="period" id="period">
+                        <option value="">All Periods</option>
+
+                        {% for period in periods %}
+                            <option value="{{ period.id }}"
+                                {% if selected_period == period.id|stringformat:"s" %}selected{% endif %}>
+                                {{ period.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="filter-field">
+                    <label for="season">Season</label>
+
+                    <select name="season" id="season">
+                        <option value="">All Seasons</option>
+
+                        {% for season in seasons %}
+                            <option value="{{ season }}"
+                                {% if selected_season == season %}selected{% endif %}>
+                                {{ season }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="filter-field">
+                    <label for="team">Team</label>
+
+                    <select name="team" id="team">
+                        <option value="">All Teams</option>
+
+                        {% for team in teams %}
+                            <option value="{{ team.id }}"
+                                {% if selected_team == team.id|stringformat:"s" %}selected{% endif %}>
+                                {{ team.name }}{% if team.age_group %} - {{ team.age_group }}{% endif %}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <button type="submit">Apply</button>
+
+                <a class="reset-link"
+                href="{% url 'coaches_conversation:methodology_dashboard' %}">
+                    Reset
+                </a>
+
+            </form>
+
+        </div>
 
     </div>
 
@@ -62,71 +202,6 @@
         Coaches Conversations and Player Development Overview
     </p>
 
-    <!-- FILTERS -->
-
-    <div class="filters">
-
-        <h2>Filters</h2>
-
-        <form method="get">
-
-            <div class="filter-field">
-                <label for="period">Conversation Period</label>
-
-                <select name="period" id="period">
-                    <option value="">All Periods</option>
-
-                    {% for period in periods %}
-                        <option value="{{ period.id }}"
-                            {% if selected_period == period.id|stringformat:"s" %}selected{% endif %}>
-                            {{ period.name }}
-                            ({{ period.start_date|date:"d M Y" }} -
-                            {{ period.end_date|date:"d M Y" }})
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="filter-field">
-                <label for="season">Season</label>
-
-                <select name="season" id="season">
-                    <option value="">All Seasons</option>
-
-                    {% for season in seasons %}
-                        <option value="{{ season }}"
-                            {% if selected_season == season %}selected{% endif %}>
-                            {{ season }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="filter-field">
-                <label for="team">Team</label>
-
-                <select name="team" id="team">
-                    <option value="">All Teams</option>
-
-                    {% for team in teams %}
-                        <option value="{{ team.id }}"
-                            {% if selected_team == team.id|stringformat:"s" %}selected{% endif %}>
-                            {{ team.name }}
-                            {% if team.age_group %}- {{ team.age_group }}{% endif %}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <button type="submit">Apply Filters</button>
-
-            <a href="{% url 'coaches_conversation:methodology_dashboard' %}">
-                Reset
-            </a>
-
-        </form>
-
-    </div>
 
 
     <section class="report-section">
@@ -152,7 +227,16 @@
                     <tbody>
                         {% for report in uploaded_team_reports %}
                             <tr>
-                                <td>{{ report.team.name }}</td>
+                                <td>
+                                    {% if report.report_type == "GOALKEEPING" %}
+                                        Goalkeeping
+                                    {% else %}
+                                        {{ report.team.name }}
+                                        {% if report.team.age_group %}
+                                            - {{ report.team.age_group }}
+                                        {% endif %}
+                                    {% endif %}
+                                </td>
 
                                 <td>{{ report.period.name }}</td>
 
@@ -336,7 +420,7 @@
 
 
 
-    <!-- INDIVIDUAL PLAYER DEVELOPMENT ANALYSIS -->
+    <!-- INDIVIDUAL PLAYER DEVELOPMENT ANALYSIS 
 
     <div class="team-section">
 
@@ -347,7 +431,7 @@
             conversations within the selected filters.
         </p>
 
-        <!-- MOST IMPROVED PLAYERS -->
+        <!-- MOST IMPROVED PLAYERS 
 
         <h3>Most Improved Players</h3>
 
@@ -374,7 +458,13 @@
                                 </a>
                             </td>
 
-                            <td>{{ item.team.name }}</td>
+        
+                            <td>
+                                {{ item.team.name }}
+                                {% if item.team.age_group %}
+                                    - {{ item.team.age_group }}
+                                {% endif %}
+                            </td>
                             <td>{{ item.improved }}</td>
                             <td>{{ item.declined }}</td>
                             <td>
@@ -399,7 +489,7 @@
 
         <hr>
 
-        <!-- CONTINUING DEVELOPMENT AREAS -->
+        <!-- CONTINUING DEVELOPMENT AREAS 
 
         <h3>Continuing Development Areas</h3>
 
@@ -453,7 +543,7 @@
 
         <hr>
 
-        <!-- DECLINING PLAYERS -->
+        <!-- DECLINING PLAYERS 
 
         <h3>Players Requiring Attention – Declined Areas</h3>
 
@@ -500,40 +590,48 @@
 
         <hr>
 
-        <!-- YOUTUBE EVIDENCE INDEX -->
+        <!-- YOUTUBE EVIDENCE INDEX 
 
         <h3>YouTube Evidence Index</h3>
 
-        {% for item in player_development_list %}
+       <div>
 
-            {% if item.evidence %}
+            {% for item in player_development_list %}
 
-                <h4>
-                    {{ item.player.name }}
-                    {{ item.player.second_name }}
-                    {{ item.player.surname }}
-                    – {{ item.team.name }}
-                </h4>
+                {% if item.evidence %}
 
-                {% for video in item.evidence %}
-                    <p>
-                        <strong>{{ video.point_title }}</strong>:
-                        <a href="{{ video.url }}" target="_blank" rel="noopener noreferrer">
-                            {{ video.title }}
-                        </a>
-                    </p>
-                {% endfor %}
+                    <h4>
+                        {{ item.player.name }}
+                        {{ item.player.second_name }}
+                        {{ item.player.surname }}
+                        – {{ item.team.name }}
+                        – 
+                        {% if item.team.age_group %}
+                            ({{ item.team.age_group }})
+                        {% endif %}
+                    </h4>
 
-            {% endif %}
+                    {% for video in item.evidence %}
+                        <p>
+                            <strong>{{ video.point_title }}</strong>:
+                            <a href="{{ video.url }}" target="_blank" rel="noopener noreferrer">
+                                {{ video.title }}
+                            </a>
+                        </p>
+                    {% endfor %}
 
-        {% empty %}
-            <p>No development records available.</p>
-        {% endfor %}
+                {% endif %}
 
-    </div>
+            {% empty %}
+                <p>No development records available.</p>
+            {% endfor %}
+            
+        </div> 
+
+    </div> 
 
 
-<!-- COMPACT LONGITUDINAL DEVELOPMENT ANALYSIS -->
+<!-- COMPACT LONGITUDINAL DEVELOPMENT ANALYSIS 
 
 <div class="team-section longitudinal-section">
 
@@ -541,10 +639,10 @@
 
     <p class="secondary longitudinal-description">
         Tracks changes in development areas across conversations.
-    </p>
+    </p>-->
 
 
-    <!-- COMPACT SUMMARY STATISTICS -->
+    <!-- COMPACT SUMMARY STATISTICS 
 
     <div class="compact-stats-grid longitudinal-stats-grid">
 
@@ -568,10 +666,10 @@
             <strong>{{ total_declined_comparisons }}</strong>
         </div>
 
-    </div>
+    </div>-->
 
 
-    <!-- PLAYER DEVELOPMENT COMPARISONS -->
+    <!-- PLAYER DEVELOPMENT COMPARISONS 
 
     <div class="longitudinal-subsection">
 
@@ -606,8 +704,11 @@
                                 </a>
                             </td>
 
-                            <td>{{ item.team.name }}</td>
-                            <td>{{ item.improved }}</td>
+                            – {{ item.team.name }}
+                            {% if item.team.age_group %}
+                                ({{ item.team.age_group }})
+                            {% endif %}
+                                                        <td>{{ item.improved }}</td>
                             <td>{{ item.ongoing }}</td>
                             <td>{{ item.no_change }}</td>
                             <td>{{ item.declined }}</td>
@@ -630,10 +731,10 @@
 
         </div>
 
-    </div>
+    </div> -->
 
 
-    <!-- COMBINED DEVELOPMENT POINT HISTORY -->
+    <!-- COMBINED DEVELOPMENT POINT HISTORY 
 
     <div class="longitudinal-subsection">
 
@@ -711,7 +812,7 @@
 
         </div>
 
-    </div>
+    </div>-->
 
 </div>
 
