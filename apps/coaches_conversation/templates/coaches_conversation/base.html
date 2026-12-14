@@ -40,13 +40,13 @@
             <a href="{% url 'coaches_conversation:dashboard' %}"
                class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
                 <span class="nav-icon">▦</span>
-                Dashboard
+                Coaches Dashboard
             </a>
 
             <a href="{% url 'coaches_conversation:methodology_dashboard' %}"
                class="{% if request.resolver_match.url_name == 'methodology_dashboard' %}active{% endif %}">
                 <span class="nav-icon">◫</span>
-                Methodology Dashboard
+                Report Dashboard
             </a>
 
         </nav>
