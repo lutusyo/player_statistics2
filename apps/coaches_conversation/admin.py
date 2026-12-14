@@ -57,3 +57,40 @@ class ConversationPointAdmin(admin.ModelAdmin):
 class ConversationPointVideoAdmin(admin.ModelAdmin):
     list_display = ("title", "point", "youtube_url", "created_at")
     search_fields = ("title", "youtube_url", "point__title")
+
+
+
+from django.contrib import admin
+from .models import TeamConversationReportUpload
+
+
+@admin.register(TeamConversationReportUpload)
+class TeamConversationReportUploadAdmin(admin.ModelAdmin):
+    list_display = (
+        "team",
+        "period",
+        "uploaded_by",
+        "uploaded_at",
+    )
+
+    list_filter = (
+        "period",
+        "team",
+    )
+
+    search_fields = (
+        "team__name",
+        "period__name",
+        "uploaded_by__username",
+    )
+
+    readonly_fields = (
+        "uploaded_by",
+        "uploaded_at",
+    )
+
+    def save_model(self, request, obj, form, change):
+        if not obj.pk:
+            obj.uploaded_by = request.user
+
+        super().save_model(request, obj, form, change)

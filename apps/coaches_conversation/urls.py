@@ -28,4 +28,7 @@ urlpatterns = [
 
     path("conversation/<int:pk>/complete/", views.complete_conversation, name="complete_conversation"),
     path("methodology-dashboard/team-report/pdf/", views.team_conversations_report_pdf, name="team_conversations_report_pdf"),
+
+    # Temporary PDF Download
+    path("team-report/<int:report_id>/download/", views.download_team_conversation_pdf,name="download_team_conversation_pdf",),
 ]

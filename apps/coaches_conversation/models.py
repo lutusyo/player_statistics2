@@ -6,6 +6,8 @@ from django.utils import timezone
 from version1.players_app.models import Player
 from version1.teams_app.models import Team
 
+from django.core.validators import FileExtensionValidator
+
 
 class ConversationPeriod(models.Model):
 
@@ -211,3 +213,49 @@ class ConversationPointVideo(models.Model):
 
     def __str__(self):
         return f"{self.title} - {self.point.title}"
+
+
+
+
+
+
+class TeamConversationReportUpload(models.Model):
+    team = models.ForeignKey(
+        Team,
+        on_delete=models.PROTECT,
+        related_name="conversation_report_uploads",
+    )
+
+    period = models.ForeignKey(
+        ConversationPeriod,
+        on_delete=models.PROTECT,
+        related_name="team_report_uploads",
+    )
+
+    pdf_file = models.FileField(
+        upload_to="coaches_conversation/team_reports/",
+        validators=[FileExtensionValidator(["pdf"])],
+    )
+
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="uploaded_team_conversation_reports",
+    )
+
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-uploaded_at"]
+        verbose_name = "Team Conversation PDF"
+        verbose_name_plural = "Team Conversation PDFs"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["team", "period"],
+                name="unique_team_conversation_pdf_per_period",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.team} - {self.period.name}"
+    

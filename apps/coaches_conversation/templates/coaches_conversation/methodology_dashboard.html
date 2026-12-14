@@ -20,40 +20,38 @@
         <h2>Download Team Conversations Report</h2>
 
         <form method="get"
-            action="{% url 'coaches_conversation:team_conversations_report_pdf' %}"
-            class="filter">
+            action="{% url 'coaches_conversation:team_conversations_report_pdf' %}">
 
-            <div>
-                <label for="report_team">Select Team</label><br>
-                <select name="team" id="report_team" required>
+            <div class="filter-field">
+                <label for="pdf_team">Team</label>
+                <select name="team" id="pdf_team" required>
                     <option value="">Select Team</option>
-
                     {% for team in teams %}
                         <option value="{{ team.id }}">
                             {{ team.name }}
-                            {% if team.age_group %}
-                                - {{ team.age_group }}
-                            {% endif %}
+                            {% if team.age_group %}- {{ team.age_group }}{% endif %}
                         </option>
                     {% endfor %}
                 </select>
             </div>
 
-            <div>
-                <label for="report_date_from">From Date</label><br>
-                <input type="date" name="date_from" id="report_date_from">
+            <div class="filter-field">
+                <label for="pdf_period">Conversation Period</label>
+                <select name="period" id="pdf_period" required>
+                    <option value="">Select Conversation Period</option>
+                    {% for period in periods %}
+                        <option value="{{ period.id }}">
+                            {{ period.name }}
+                            ({{ period.start_date|date:"d M Y" }} -
+                            {{ period.end_date|date:"d M Y" }})
+                        </option>
+                    {% endfor %}
+                </select>
             </div>
 
-            <div>
-                <label for="report_date_to">To Date</label><br>
-                <input type="date" name="date_to" id="report_date_to">
-            </div>
+            <button type="submit">Download PDF Report</button>
+        </form>        
 
-            <button type="submit">
-                Download Team PDF Report
-            </button>
-
-        </form>
 
     </div>
 
@@ -129,6 +127,55 @@
         </form>
 
     </div>
+
+
+    <section class="report-section">
+        <h2>Submitted Team Conversation Reports</h2>
+
+        <p>
+            Download complete team conversation reports submitted by coaches.
+        </p>
+
+        {% if uploaded_team_reports %}
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Team</th>
+                            <th>Conversation Period</th>
+                            <th>Uploaded By</th>
+                            <th>Date Uploaded</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for report in uploaded_team_reports %}
+                            <tr>
+                                <td>{{ report.team.name }}</td>
+
+                                <td>{{ report.period.name }}</td>
+
+                                <td>{{ report.uploaded_by }}</td>
+
+                                <td>
+                                    {{ report.uploaded_at|date:"d M Y, H:i" }}
+                                </td>
+
+                                <td>
+                                    <a href="{% url 'coaches_conversation:download_team_conversation_pdf' report.id %}">
+                                        Download PDF FROM COACH
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>No team conversation reports have been uploaded yet.</p>
+        {% endif %}
+    </section>
 
 
 

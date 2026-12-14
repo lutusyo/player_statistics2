@@ -51,6 +51,10 @@ from reportlab.lib.utils import ImageReader
 
 from django.contrib.staticfiles import finders
 from reportlab.platypus import Image
+from .models import ConversationPeriod
+
+from django.http import FileResponse
+from .models import TeamConversationReportUpload
 
 def our_teams():
     return (Team.objects.filter(team_type="OUR_TEAM")
@@ -688,6 +692,18 @@ def methodology_dashboard(request):
     ).count()
 
 
+
+    uploaded_team_reports = ( TeamConversationReportUpload.objects.select_related("team", "period", "uploaded_by")
+        .all()
+    )
+
+    if selected_period:
+        uploaded_team_reports = uploaded_team_reports.filter(period_id=selected_period)
+
+    if selected_team:
+        uploaded_team_reports = uploaded_team_reports.filter(team_id=selected_team)
+
+
     return render(request, "coaches_conversation/methodology_dashboard.html", {
         "teams": teams,
         "seasons": seasons,
@@ -726,6 +742,10 @@ def methodology_dashboard(request):
         "total_improved_comparisons": total_improved_comparisons,
         "total_unchanged_comparisons": total_unchanged_comparisons,
         "total_declined_comparisons": total_declined_comparisons,
+
+
+        "uploaded_team_reports": uploaded_team_reports,
+
     })
 
 
@@ -1103,11 +1123,14 @@ def player_development_report_pdf(request, player_id):
 @login_required
 def team_conversations_report_pdf(request):
     team_id = request.GET.get("team")
-    date_from = parse_date(request.GET.get("date_from", ""))
-    date_to = parse_date(request.GET.get("date_to", ""))
+    period_id = request.GET.get("period")
 
     if not team_id:
         messages.error(request, "Please select a team.")
+        return redirect("coaches_conversation:methodology_dashboard")
+
+    if not period_id:
+        messages.error(request, "Please select a conversation period.")
         return redirect("coaches_conversation:methodology_dashboard")
 
     team = get_object_or_404(
@@ -1116,26 +1139,40 @@ def team_conversations_report_pdf(request):
         team_type="OUR_TEAM",
     )
 
-    if date_from and date_to and date_from > date_to:
-        messages.error(request, "The start date cannot be after the end date.")
-        return redirect("coaches_conversation:methodology_dashboard")
+    period = get_object_or_404(
+        ConversationPeriod,
+        pk=period_id,
+    )
 
     conversations = (
         PlayerConversation.objects
-        .filter(team=team)
-        .select_related("player", "coach", "team")
-        .prefetch_related("points__videos", "points__previous_point__conversation")
-        .order_by("player__name", "player__second_name",
-                  "player__surname", "conversation_date")
+        .filter(team=team, period=period)
+        .select_related(
+            "player",
+            "coach",
+            "team",
+            "period",
+        )
+        .prefetch_related(
+            "points__videos",
+            "points__previous_point__conversation",
+        )
+        .order_by(
+            "player__name",
+            "player__second_name",
+            "player__surname",
+            "conversation_date",
+        )
     )
 
-    if date_from:
-        conversations = conversations.filter(conversation_date__gte=date_from)
-
-    if date_to:
-        conversations = conversations.filter(conversation_date__lte=date_to)
-
     conversation_list = list(conversations)
+
+    if not conversation_list:
+        messages.warning(
+            request,
+            "No conversations were found for this team and period."
+        )
+        return redirect("coaches_conversation:methodology_dashboard")
 
     if not conversation_list:
         messages.warning(
@@ -1272,9 +1309,13 @@ def team_conversations_report_pdf(request):
         conversation.season for conversation in conversation_list
     })))
 
+
+    add_detail("Conversation Period", period.name)
+
     add_detail(
-        "Reporting Period",
-        f"{date_from or 'All dates'} to {date_to or 'All dates'}",
+        "Period Dates",
+        f"{period.start_date.strftime('%d %b %Y')} "
+        f"to {period.end_date.strftime('%d %b %Y')}",
     )
 
     add_detail("Total Conversations", len(conversation_list))
@@ -1407,11 +1448,6 @@ def team_conversations_report_pdf(request):
     return response
 
 
-
-
-
-
-
 @login_required
 @require_POST
 def complete_conversation(request, pk):
@@ -1425,5 +1461,28 @@ def complete_conversation(request, pk):
     return redirect(
         "coaches_conversation:conversation_detail",
         conversation_id=conversation.pk
+    )
+
+
+@login_required
+def download_team_conversation_pdf(request, report_id):
+    report = get_object_or_404(
+        TeamConversationReportUpload.objects.select_related(
+            "team",
+            "period",
+        ),
+        pk=report_id,
+    )
+
+    filename = (
+        f"{report.team.name}-{report.period.name}-conversations.pdf"
+        .replace(" ", "-")
+    )
+
+    return FileResponse(
+        report.pdf_file.open("rb"),
+        as_attachment=True,
+        filename=filename,
+        content_type="application/pdf",
     )
 
