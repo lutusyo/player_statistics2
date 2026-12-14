@@ -1503,3 +1503,51 @@ def download_team_conversation_pdf(request, report_id):
         content_type="application/pdf",
     )
 
+
+@login_required
+def preview_team_conversation_pdf(request, report_id):
+    report = get_object_or_404(
+        TeamConversationReportUpload.objects.select_related(
+            "team",
+            "period",
+        ),
+        pk=report_id,
+    )
+
+    if report.report_type == "GOALKEEPING":
+        report_title = f"Goalkeeping Report - {report.period.name}"
+    else:
+        report_title = (
+            f"{report.team.name} - {report.team.age_group} "
+            f"- {report.period.name}"
+        )
+
+    return render(
+        request,
+        "coaches_conversation/preview_team_conversation_pdf.html",
+        {
+            "report": report,
+            "report_title": report_title,
+        },
+    )
+
+
+@login_required
+def view_team_conversation_pdf_file(request, report_id):
+    report = get_object_or_404(
+        TeamConversationReportUpload,
+        pk=report_id,
+    )
+
+    response = FileResponse(
+        report.pdf_file.open("rb"),
+        content_type="application/pdf",
+    )
+
+    response["Content-Disposition"] = (
+        f'inline; filename="{report.pdf_file.name.split("/")[-1]}"'
+    )
+
+    response["X-Frame-Options"] = "SAMEORIGIN"
+
+    return response

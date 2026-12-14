@@ -247,9 +247,17 @@
                                 </td>
 
                                 <td>
-                                    <a href="{% url 'coaches_conversation:download_team_conversation_pdf' report.id %}">
-                                        Download PDF FROM COACH
-                                    </a>
+                                    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+
+                                        <a href="{% url 'coaches_conversation:preview_team_conversation_pdf' report.id %}">
+                                            View PDF
+                                        </a>
+
+                                        <a href="{% url 'coaches_conversation:download_team_conversation_pdf' report.id %}">
+                                            Download PDF
+                                        </a>
+
+                                    </div>
                                 </td>
                             </tr>
                         {% endfor %}

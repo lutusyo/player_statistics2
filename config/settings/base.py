@@ -235,6 +235,8 @@ LOGIN_URL = 'accounts_app:login'
 
 TIME_INPUT_FORMATS = ['%H:%M']
 
+X_FRAME_OPTIONS = "SAMEORIGIN"
+
 
 # Development (prints emails in console)
 # EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
